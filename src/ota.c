@@ -253,6 +253,14 @@ static int check_one(ota_ctx_t *c, const char *base,
     if (new_ver) snprintf(new_ver, vercap, "%s", fv);
     if (file) snprintf(file, filecap, "%s", fs);
 
+    /* 记下"最新版本"，网页那行要显示它（不管有没有更新都记） */
+    {
+        char rp[600], buf[96];
+        paths(c, "ota.remote", rp, sizeof(rp));
+        snprintf(buf, sizeof(buf), "%s\n", fv);
+        write_file_atomic(rp, buf, (long)strlen(buf));
+    }
+
     ota_ver_read(c, local, sizeof(local));
     LOG("远端 %s / 本地 %s", fv, local);
     if (!strcmp(local, "unknown") || ota_version_gt(fv, local)) {
@@ -622,6 +630,18 @@ void ota_status(ota_ctx_t *c)
     printf("model=%s\n", c->model[0] ? c->model : "");
     ota_ver_read(c, local, sizeof(local));
     printf("local_ver=%s\n", local);
+    {
+        char rp[600], *rb;
+        paths(c, "ota.remote", rp, sizeof(rp));
+        rb = slurp(rp, NULL);
+        if (rb) {
+            rb[strcspn(rb, "\r\n")] = 0;
+            printf("remote_ver=%s\n", rb);
+            free(rb);
+        } else {
+            printf("remote_ver=\n");
+        }
+    }
     if (statvfs(c->work_dir, &vfs) == 0)
         printf("free_work_kb=%ld\n", (long)(vfs.f_bavail * vfs.f_frsize / 1024));
     else
