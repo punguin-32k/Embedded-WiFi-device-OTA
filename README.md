@@ -1,0 +1,242 @@
+# Embedded-WiFi-device-OTA
+
+给嵌入式 Linux / WiFi 设备用的小型 OTA 客户端：**只负责检查、下载、校验，
+安装动作交给升级包里自带的 `start-ota.sh`**。
+
+不绑定任何具体产品 —— 换一套设备、换一种安装方式，只要换包里的脚本，本体不用重编。
+
+- 单进程、无第三方依赖（只需要系统里有 `curl`、`unzip`）
+- SHA-256 自带实现，不链 OpenSSL
+- 配置用 `.ini`
+- MIT 协议
+
+---
+
+## 它做什么 / 不做什么
+
+```
+fota（本程序）                         升级包（zip）
+├─ 读 .ini 拿服务器地址               ├─ manifest.json   版本/机型/文件清单
+├─ 下载 latest.json 比对版本          ├─ start-ota.sh    真正干安装的脚本
+├─ 下载固件包到 tmpfs                 └─ ...             要装的文件树
+├─ 解压
+├─ 校验 manifest.json（结构 + schema）
+├─ 逐个校验文件 sha256
+├─ 生成 filelist.txt
+└─ 调用 sh start-ota.sh <解包目录>  ← 交接点
+```
+
+**它绝不替换任何文件。** 备份、原子替换、重启服务这些"危险动作"全部写在
+`start-ota.sh` 里 —— 因为每个产品的目标路径、服务名、回滚策略都不一样。
+
+好处很直接：修安装逻辑只要发个新包，不用给用户重刷 `fota` 二进制。
+
+---
+
+## 快速开始
+
+```sh
+# 1. 编
+make                       # 本机
+make CROSS=aarch64-linux-gnu-    # 交叉编（建议静态）
+
+# 2. 配服务器
+./fota -set server_url https://raw.githubusercontent.com/<user>/<repo>/main/Upgrade_Example
+./fota -v                  # 确认配置
+
+# 3. 用
+./fota -c                  # 检查更新
+./fota -d                  # 下载并安装
+./fota -status             # 看状态
+./fota -rollback           # 后悔了
+```
+
+---
+
+## 命令行
+
+| 命令 | 作用 |
+|---|---|
+| `fota` | 守护模式：每 5 秒看一次 `<work_dir>/job`，被 supervisor 拉起时用 |
+| `fota -h` | 帮助 |
+| `fota -v` | 版本信息（程序 / 当前固件 / 服务器 / 配置路径） |
+| `fota -c` | 检查更新（退出码：0 有新版 / 1 已最新 / 2 未配置 / 3 网络错 / 4 没找到包） |
+| `fota -d` | 下载并安装（= 检查 + 下载 + 安装） |
+| `fota -status` | 打印状态，`KEY=VALUE` 格式，方便前端解析 |
+| `fota -apply <zip>` | 校验并安装本地包 |
+| `fota -verify <zip>` | 只校验，一个字节都不改 |
+| `fota -rollback` | 用备份回滚 |
+| `fota -set <k> <v>` | 写配置 |
+| `fota -g <k>` | 读配置 |
+| `fota -conf <path>` | 指定配置文件（也可用环境变量 `OTA_INI`） |
+
+守护模式的作业文件 `<work_dir>/job` 内容一行：
+
+```
+update            检查 + 下载 + 安装
+check             只检查
+apply /path/x.zip 安装本地包
+```
+
+给外部触发器用（定时任务、按键、上位机指令都行），处理完自动删除。
+
+---
+
+## 配置
+
+默认 `/etc/ota.ini`，可用 `make CONF=...` 改编译期默认值，或 `-conf` / `OTA_INI` 覆盖。
+
+```ini
+[ota]
+server_url   = https://raw.githubusercontent.com/user/repo/main/Upgrade_Example
+asset_prefix = firmware-
+token        =
+work_dir     = /tmp/ota
+model        =
+```
+
+| 键 | 说明 |
+|---|---|
+| `server_url` | 升级服务器根地址，下面要有 `latest.json` 和固件包 |
+| `asset_prefix` | 固件包文件名前缀，用来在目录里挑包；留空不校验 |
+| `token` | 私有源需要的令牌（GitHub 私有仓库 / 自建服务鉴权），公开源留空 |
+| `work_dir` | 临时目录，**必须可写且最好是 tmpfs**（包要先解压到这里） |
+| `model` | 机型标识。非空时会与包内 `manifest` 的 `route` 比对，防止刷错机型 |
+
+状态文件写在配置文件同目录：`ota.status`、`ota.ver`。
+
+---
+
+## 服务器约定
+
+只需要两个东西，静态托管即可：
+
+```
+<server_url>/latest.json
+<server_url>/<file>
+```
+
+`latest.json`：
+
+```json
+{
+  "ver": "v2",
+  "file": "demo-ota-v2.zip",
+  "sha256": "29696cf0a35aecf50a75b41282a7ba52572c9a1cd7d4159e4ecffd64f20ae4d1",
+  "size": 1580
+}
+```
+
+`sha256` / `size` 可选，但强烈建议带上：`fota` 会在下载后立刻校验。
+
+---
+
+## 白嫖 GitHub 当升级服务器
+
+**这个小工具的定位就是"用仓库当免费 CDN"**，所以示例目录直接放在源码树里：
+[`Upgrade_Example/`](Upgrade_Example/)。
+
+做法：
+
+1. 把 `latest.json` 和固件包直接提交进仓库的 `Upgrade_Example/` 目录
+2. `server_url` 填这个目录的 raw 地址：
+
+   ```
+   https://raw.githubusercontent.com/<user>/<repo>/main/Upgrade_Example
+   ```
+
+3. 以后发版 = 换掉目录里的 zip + 改 `latest.json` 的 `ver`，`git push` 完事
+
+优点：不花钱、不用建 CDN、commit 历史本身就是版本记录。
+缺点也说清楚：
+
+- raw.githubusercontent.com 在国内**可能被墙**，设备上要能直连（或用你自己的反代）
+- 单文件上限约 100 MB，固件特别大就分卷或换 Releases
+- 仓库公开 = 谁都能下你的固件；想限制就换私有仓库 + `token`
+
+`Upgrade_Example/` 里已经放了一个能直接跑通的示例包 `demo-ota-v1.zip`。
+
+---
+
+## 升级包格式
+
+```
+manifest.json     版本 / 机型 / 文件清单
+start-ota.sh      安装脚本（必须由你的项目提供）
+<任意前缀>/...    要装的文件，前缀含义由 start-ota.sh 决定
+```
+
+```json
+{
+  "schema": 1,
+  "ver": "v2",
+  "route": "any",
+  "reboot": false,
+  "restart": ["myapp"],
+  "files": [
+    {"path": "data/app/myapp", "sha256": "…64位…", "size": 12345, "mode": "755"}
+  ]
+}
+```
+
+- `route`：`any` 或你的机型标识，与 `.ini` 的 `model` 比对
+- `path`：必须是相对路径，且不能含 `..`（只做安全校验，不规定前缀）
+- `mode`：八进制权限字符串，`start-ota.sh` 用它 chmod
+
+打包用 [`tools/make_package.py`](tools/make_package.py)：
+
+```sh
+python3 tools/make_package.py \
+    --ver v2 \
+    --src Upgrade_Example/src \
+    --out Upgrade_Example/demo-ota-v2.zip \
+    --restart myapp \
+    --reboot
+```
+
+它会把 `--src` 下的文件树打进包，并顺手打印要写进 `latest.json` 的那段 JSON。
+
+---
+
+## start-ota.sh 契约
+
+由**你的产品**提供，随包分发。
+
+| 输入 | 说明 |
+|---|---|
+| `$1` | 解包目录，里面有 `filelist.txt` 和包内容 |
+| `filelist.txt` | 每行 `路径|sha256|权限`，路径与 `manifest` 里的 `path` 一致 |
+| `OTA_VER` / `OTA_ROUTE` / `OTA_REBOOT` / `OTA_RESTART` | 环境变量 |
+
+- **退出码 0 = 成功**，非 0 会让 `fota` 记一条失败状态
+- 备份建议放 tmpfs（`/tmp`、`/var/volatile`），别占目标分区的空间
+- 替换正在运行的二进制/脚本时**不要就地覆盖**，用 `cp → .new → chmod → sync → mv`
+  （直接覆盖会踩 `ETXTBSY` 或者让进程读到半个文件）
+
+参考实现：[`Upgrade_Example/src/start-ota.sh`](Upgrade_Example/src/start-ota.sh)
+
+---
+
+## 依赖
+
+| 依赖 | 用途 | 说明 |
+|---|---|---|
+| `curl` | HTTPS 下载 | 不把 TLS 链进来，保持零第三方库 |
+| `unzip` | 解包 | BusyBox 自带即可 |
+| `tar` | 一般由 `start-ota.sh` 做备份 | 同上 |
+
+固件大、或者 flash 紧张时注意：**解压目录必须在 tmpfs**，不要解到只读/小容量分区。
+
+---
+
+## 安全说明
+
+- 校验只有 SHA-256，**没有签名**。`manifest.json` 和文件在同一个包里，
+  能改包的人就能让任意内容通过校验。
+- 真正的信任锚点是"服务器地址 + 传输层"。想更强就自己加一层签名：
+  包旁边放 `start-ota.sh.sig`，让 `fota` 或脚本先验签。
+- 公开仓库 = 全世界都能下载你的固件；不想公开就用私有仓库 + `token`。
+
+## License
+
+MIT，见 [LICENSE](LICENSE)。
