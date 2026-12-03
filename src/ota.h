@@ -2,6 +2,8 @@
 #ifndef OTA_OTA_H
 #define OTA_OTA_H
 
+#include <stddef.h>
+
 #define OTA_VER_STR "1.0.0"
 
 /* 默认配置文件；设备侧可以在编译时 -DOTA_CONF_PATH=\"/mnt/data/.../ota.ini\" 覆盖 */
@@ -13,8 +15,23 @@ typedef struct {
     char conf_path[512];    /* .ini 文件路径 */
     char dir[512];          /* .ini 所在目录（含结尾 /），状态文件也放这儿 */
     char work_dir[512];     /* 临时目录（必须可写，建议 tmpfs） */
-    char server_url[512];   /* 升级服务器根地址 */
-    char asset_prefix[128]; /* 文件名前缀，用来在多包目录里挑 */
+
+    int  enabled;           /* fota_enable：0 = 关掉自动升级（-c/-d 直接拒绝） */
+
+    /* 服务器地址：两种写法
+     *   ① 简单模式：server_url 直接给完整根地址
+     *   ② 分离式：server_url 为空时，用下面四个字段拼
+     *        http://HOST_FIELD[:UP_SERVER_PORT]URI_FIELD
+     *      UP_SERVER_NAME 非空时作为 HTTP Host 头（虚拟主机/按域名分流） */
+    char server_url[512];
+    char backup_url[512];   /* 备用服务器，主服务器失败时自动重试 */
+    char up_server_name[128];
+    char host_field[128];
+    int  up_server_port;
+    char uri_field[256];
+
+    char zip_password[128]; /* 升级包解压密码（AES 容器，见 README） */
+    char asset_prefix[128]; /* 文件名前缀，可选 */
     char token[256];        /* 私有源才需要 */
     char model[64];         /* 机型/设备标识；为空则不校验 */
 } ota_ctx_t;
@@ -26,7 +43,11 @@ void ota_ctx_init(ota_ctx_t *c, const char *path);
 void ota_ctx_reload(ota_ctx_t *c);
 
 /* 检查更新。返回：0=有新版本 1=已最新 2=未配置服务器 3=网络错 4=未找到包 */
-int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap);
+int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap,
+              char *base, int basecap);
+
+/* 组装第 idx 个服务器根地址（0=主 1=备）；返回 0 成功，-1 = 没配置 */
+int ota_base_url(ota_ctx_t *c, int idx, char *out, size_t cap);
 
 /* 下载并安装。返回 0 成功，其它为错误码 */
 int ota_update(ota_ctx_t *c);

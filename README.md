@@ -40,8 +40,8 @@ fota（本程序）                         升级包（zip）
 make                       # 本机
 make CROSS=aarch64-linux-gnu-    # 交叉编（建议静态）
 
-# 2. 配服务器
-./fota -set server_url https://raw.githubusercontent.com/<user>/<repo>/main/Upgrade_Example
+# 2. 配服务器（固件包放在仓库的 Upgrade_Example/personal/ 下）
+./fota -set server_url https://raw.githubusercontent.com/<user>/<repo>/main/Upgrade_Example/personal
 ./fota -v                  # 确认配置
 
 # 3. 用
@@ -88,24 +88,61 @@ apply /path/x.zip 安装本地包
 
 ```ini
 [ota]
-server_url   = https://raw.githubusercontent.com/user/repo/main/Upgrade_Example
-asset_prefix = firmware-
-token        =
-work_dir     = /tmp/ota
-model        =
+fota_enable       = 1
+
+# ① 简单模式：直接给完整根地址
+server_url        = https://raw.githubusercontent.com/user/repo/main/Upgrade_Example/personal
+backup_server_url =
+
+# ② 分离式：server_url 为空时用下面四个字段拼出地址（厂商 OTA 常在独立机器/端口上）
+HOST_FIELD        = ota.example.com
+UP_SERVER_PORT    = 8080
+URI_FIELD         = /ota/firmware
+UP_SERVER_NAME    = ota.example.com
+
+zip_password      =
+token             =
+work_dir          = /tmp/ota
+model             =
 ```
 
 | 键 | 说明 |
 |---|---|
+| `fota_enable` | `1`/`0`，自动升级总开关。`0` 时 `-c`/`-d` 直接拒绝（`-apply` 仍可用，给产线/售后用） |
 | `server_url` | 升级服务器根地址，下面要有 `latest.json` 和固件包 |
-| `asset_prefix` | 固件包文件名前缀，可选。留空（默认）不校验 |
-| `token` | 私有源需要的令牌（GitHub 私有仓库 / 自建服务鉴权），公开源留空 |
-| `work_dir` | 临时目录，**必须可写且最好是 tmpfs**（包要先解压到这里） |
-| `model` | 机型标识。非空时会与包内 `manifest` 的 `route` 比对，防止刷错机型 |
+| `backup_server_url` | 备用服务器。主服务器取不到时自动改用它，**下载也走命中那台** |
+| `HOST_FIELD` | 分离式：主机（IP 或域名） |
+| `UP_SERVER_PORT` | 分离式：端口，默认 80 |
+| `URI_FIELD` | 分离式：路径前缀 |
+| `UP_SERVER_NAME` | 分离式：非空时作为 HTTP `Host:` 头（虚拟主机、按域名分流） |
+| `zip_password` | 升级包解压密码（AES-256 容器，见下） |
+| `asset_prefix` | 包名前缀，可选。留空（默认）不校验 |
+| `token` | 私有源令牌（可选） |
+| `work_dir` | 临时目录，**必须可写且最好 tmpfs** |
+| `model` | 机型标识，非空时与包内 `manifest.route` 比对 |
+
+### 地址优先级
+
+```
+server_url / backup_server_url 有值  ->  直接用它
+否则 HOST_FIELD 有值               ->  http://HOST_FIELD[:UP_SERVER_PORT]URI_FIELD
+否则                              ->  报错（-c 返回 2）
+```
 
 状态文件写在配置文件同目录：`ota.status`、`ota.ver`。
 
----
+### 升级包解密
+
+设备的 `unzip` 大多**不支持 `-P`**（BusyBox 就只有 `[-lnopq]`），所以密码不靠 zip 内建加密，
+而是把整个 zip 用 **AES-256-CBC** 包一层，`fota` 解开后再交给 `unzip`。
+
+```sh
+# 打包并加密（make_package.py --password 会自动做这一步）
+openssl enc -aes-256-cbc -md sha256 -salt -in pkg.zip -out pkg.zip.enc -pass pass:你的密码
+```
+
+> `-md sha256` 必须显式给：openssl 1.0 默认 md5、1.1+ 默认 sha256，不写清楚两边解不开。
+> 没有 `zip_password` 又拿到非 zip 文件时，`fota` 会明确报「包不是 zip，且没有配置 zip_password」。
 
 ## 服务器约定
 

@@ -44,7 +44,14 @@ static void paths(ota_ctx_t *c, const char *name, char *out, size_t cap)
 static void ctx_defaults(ota_ctx_t *c)
 {
     snprintf(c->work_dir, sizeof(c->work_dir), "/tmp/ota");
+    c->enabled = 1;
     c->server_url[0] = 0;
+    c->backup_url[0] = 0;
+    c->up_server_name[0] = 0;
+    c->host_field[0] = 0;
+    c->up_server_port = 80;
+    c->uri_field[0] = 0;
+    c->zip_password[0] = 0;
     /* 默认不校验前缀：latest.json 里已经明确写了 file 名，
        前缀只在"服务器目录里堆了很多包、想额外兜一道"时才用 */
     c->asset_prefix[0] = 0;
@@ -70,6 +77,24 @@ void ota_ctx_reload(ota_ctx_t *c)
         snprintf(c->work_dir, sizeof(c->work_dir), "%s", v);
     if ((v = ini_get(&ini, "model", NULL)) && v[0])
         snprintf(c->model, sizeof(c->model), "%s", v);
+    if ((v = ini_get(&ini, "zip_password", NULL)) && v[0])
+        snprintf(c->zip_password, sizeof(c->zip_password), "%s", v);
+    if ((v = ini_get(&ini, "backup_server_url", NULL)) && v[0])
+        snprintf(c->backup_url, sizeof(c->backup_url), "%s", v);
+
+    /* ---- 分离式升级服务器（厂商 OTA 常在一台独立的机器/端口上）---- */
+    if ((v = ini_get(&ini, "fota_enable", NULL)))
+        c->enabled = atoi(v) ? 1 : 0;
+    if ((v = ini_get(&ini, "UP_SERVER_NAME", NULL)) && v[0])
+        snprintf(c->up_server_name, sizeof(c->up_server_name), "%s", v);
+    if ((v = ini_get(&ini, "HOST_FIELD", NULL)) && v[0])
+        snprintf(c->host_field, sizeof(c->host_field), "%s", v);
+    if ((v = ini_get(&ini, "UP_SERVER_PORT", NULL)) && v[0]) {
+        int p = atoi(v);
+        if (p > 0 && p < 65536) c->up_server_port = p;
+    }
+    if ((v = ini_get(&ini, "URI_FIELD", NULL)) && v[0])
+        snprintf(c->uri_field, sizeof(c->uri_field), "%s", v);
     ini_free(&ini);
 
     /* 顺手去掉 server_url 结尾的 /，拼路径时就不用到处判断 */
@@ -86,6 +111,35 @@ void ota_ctx_init(ota_ctx_t *c, const char *path)
     dir_of(c->conf_path, c->dir, sizeof(c->dir));
     ota_ctx_reload(c);
     mkdir_p(c->work_dir);
+}
+
+/* ------------------------------------------------------------ 服务器地址 */
+/* idx: 0 = 主，1 = 备用。两种模式：
+ *   ① server_url / backup_server_url 有值 -> 直接用
+ *   ② 否则用 HOST_FIELD / UP_SERVER_PORT / URI_FIELD 拼
+ * 返回 0 成功，-1 = 这个槽位没配置。 */
+int ota_base_url(ota_ctx_t *c, int idx, char *out, size_t cap)
+{
+    const char *simple = idx ? c->backup_url : c->server_url;
+    size_t n;
+
+    out[0] = 0;
+    if (simple && simple[0]) {
+        snprintf(out, cap, "%s", simple);
+    } else if (idx == 0 && c->host_field[0]) {
+        /* 分离式：只对主槽位生效（备用要么给完整地址，要么没有） */
+        if (c->up_server_port == 80)
+            snprintf(out, cap, "http://%s%s", c->host_field, c->uri_field);
+        else
+            snprintf(out, cap, "http://%s:%d%s",
+                     c->host_field, c->up_server_port, c->uri_field);
+    } else {
+        return -1;
+    }
+    /* 去掉结尾的 /，拼路径时省事 */
+    n = strlen(out);
+    while (n > 0 && out[n - 1] == '/') out[--n] = 0;
+    return 0;
 }
 
 /* ------------------------------------------------------------ 版本 */
@@ -138,25 +192,20 @@ void ota_write_status(ota_ctx_t *c, const char *state, const char *ver, const ch
 /* ------------------------------------------------------------ 检查更新 */
 /* 远端约定：<server_url>/latest.json
  *   {"ver":"v1","file":"demo-ota-v1.zip","sha256":"…","size":1234} */
-int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap)
+/* 对单个服务器做一次检查。0=有新版本 1=已最新 3=网络错 4=数据不对 */
+static int check_one(ota_ctx_t *c, const char *base,
+                     char *new_ver, int vercap, char *file, int filecap)
 {
-    char url[1024], idx[600], local[64];
+    char url[1024], idx[700], local[64];
     char fv[64], fs[256];        /* ★ 必须先拷出来：json_free 之后原指针就悬空了 */
     char *txt;
     jval *root;
 
-    if (new_ver) new_ver[0] = 0;
-    if (file) file[0] = 0;
-    if (!c->server_url[0]) {
-        ERR("未配置 server_url（用 -set server_url <地址> 设置）");
-        return 2;
-    }
-
-    snprintf(url, sizeof(url), "%s/latest.json", c->server_url);
+    snprintf(url, sizeof(url), "%s/latest.json", base);
     snprintf(idx, sizeof(idx), "%s/latest.json", c->work_dir);
     LOG("检查 %s", url);
 
-    txt = net_get_text(url, c->token);
+    txt = net_get_text(url, c->token, c->up_server_name);
     if (!txt) {
         char e[200];
         net_last_error(e, sizeof(e));
@@ -174,7 +223,6 @@ int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap)
     }
     snprintf(fv, sizeof(fv), "%s", json_str(root, "ver", ""));
     snprintf(fs, sizeof(fs), "%s", json_str(root, "file", ""));
-
     if (!fv[0] || !fs[0]) {
         ERR("latest.json 缺 ver/file");
         json_free(root);
@@ -198,6 +246,38 @@ int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap)
     }
     LOG("已是最新");
     return 1;
+}
+
+/* 依次尝试主服务器、备用服务器。base 回传命中的那个，
+ * 保证随后下载走的是同一台 —— 否则主备内容不一致时会拿到错的包。 */
+int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap,
+              char *base, int basecap)
+{
+    int i, rc = 3, tried = 0;
+
+    if (new_ver) new_ver[0] = 0;
+    if (file) file[0] = 0;
+    if (base) base[0] = 0;
+
+    if (!c->enabled) {
+        ERR("fota_enable=0，自动升级已关闭");
+        return 2;
+    }
+
+    for (i = 0; i < 2; i++) {
+        char b[512];
+        if (ota_base_url(c, i, b, sizeof(b)) != 0) continue;
+        tried++;
+        rc = check_one(c, b, new_ver, vercap, file, filecap);
+        if (rc == 0 || rc == 1) {
+            if (base) snprintf(base, basecap, "%s", b);
+            return rc;
+        }
+        if (i == 0) LOG("主服务器失败，改用备用服务器");
+    }
+    if (!tried)
+        ERR("没有可用的升级服务器：配 server_url，或配 HOST_FIELD/UP_SERVER_PORT/URI_FIELD");
+    return rc;
 }
 
 /* ------------------------------------------------------------ 包校验 */
@@ -306,19 +386,73 @@ static int write_filelist(const char *stage)
 }
 
 /* ------------------------------------------------------------ 安装 */
+/* 解压密码：包被 AES 包了一层（不是 zip）时用它解开。
+ * ★ 必须显式 -md sha256：openssl 1.0 默认 md5、1.1+ 默认 sha256，
+ *   不写死摘要两边就解不开（实测设备是 1.0.2p，本机是 3.x）。
+ * 生成方式见 README / tools/make_package.py --password。 */
+static int unwrap_package(ota_ctx_t *c, const char *in, char *out, size_t cap,
+                          char *err, int errcap)
+{
+    char cmd[1800], m[3] = { 0 };
+    FILE *f;
+    int rc;
+
+    if (!c->zip_password[0]) {
+        snprintf(err, errcap, "包不是 zip，且没有配置 zip_password");
+        return -1;
+    }
+    snprintf(out, cap, "%s/unwrapped.zip", c->work_dir);
+    snprintf(cmd, sizeof(cmd),
+             "openssl enc -d -aes-256-cbc -md sha256 -pass pass:'%s' -in '%s' -out '%s' 2>&1",
+             c->zip_password, in, out);
+
+    LOG("包已加密，用 zip_password 解开…");
+    rc = system(cmd);
+    if (rc != 0) {
+        snprintf(err, errcap, "解密失败（密码错误或包损坏）");
+        unlink(out);
+        return -1;
+    }
+    f = fopen(out, "rb");
+    if (!f || fread(m, 1, 2, f) != 2) {
+        if (f) fclose(f);
+        snprintf(err, errcap, "解密后不是 zip");
+        unlink(out);
+        return -1;
+    }
+    fclose(f);
+    if (strcmp(m, "PK")) {
+        snprintf(err, errcap, "解密后不是 zip");
+        unlink(out);
+        return -1;
+    }
+    return 0;
+}
+
 int ota_apply(ota_ctx_t *c, const char *zip, int dry)
 {
-    char stage[700], cmd[1200], err[256] = "";
+    char stage[700], cmd[1400], err[256] = "";
+    char unwrapped[900], pkg[900];
     struct stat st;
+    char magic[3] = { 0 };
 
     if (!zip || !zip[0]) { ERR("没指定 zip"); return 1; }
     if (stat(zip, &st) != 0) { ERR("找不到包：%s", zip); ota_write_status(c, "fail", "", "zip not found"); return 1; }
     {
-        char m[3] = {0};
         FILE *f = fopen(zip, "rb");
-        if (!f || fread(m, 1, 2, f) != 2) { if (f) fclose(f); ERR("读不了包"); return 1; }
+        if (!f || fread(magic, 1, 2, f) != 2) { if (f) fclose(f); ERR("读不了包"); return 1; }
         fclose(f);
-        if (strcmp(m, "PK")) { ERR("不是 zip：%s", zip); ota_write_status(c, "fail", "", "not a zip"); return 1; }
+    }
+
+    snprintf(pkg, sizeof(pkg), "%s", zip);
+    if (strcmp(magic, "PK")) {
+        /* 不是 zip —— 可能是加密容器 */
+        if (unwrap_package(c, zip, unwrapped, sizeof(unwrapped), err, sizeof(err)) != 0) {
+            ERR("%s：%s", zip, err);
+            ota_write_status(c, "fail", "", err);
+            return 1;
+        }
+        snprintf(pkg, sizeof(pkg), "%s", unwrapped);
     }
 
     snprintf(stage, sizeof(stage), "%s/stage", c->work_dir);
@@ -326,7 +460,7 @@ int ota_apply(ota_ctx_t *c, const char *zip, int dry)
     LOG("解压到 %s", stage);
     snprintf(cmd, sizeof(cmd),
              "rm -rf '%s' && mkdir -p '%s' && unzip -o -q '%s' -d '%s' 2>%s/unzip.err",
-             stage, stage, zip, stage, c->work_dir);
+             stage, stage, pkg, stage, c->work_dir);
     if (system(cmd) != 0) {
         char *e = slurp("/tmp/ota_unzip.err", NULL);
         char ep[800];
@@ -400,18 +534,16 @@ int ota_apply(ota_ctx_t *c, const char *zip, int dry)
 
 int ota_update(ota_ctx_t *c)
 {
-    char ver[64], file[256], url[1200], zip[800], err[256];
+    char ver[64], file[256], base[512], url[1200], zip[900], err[256];
+    int rc = ota_check(c, ver, sizeof(ver), file, sizeof(file), base, sizeof(base));
 
-    {
-        int rc = ota_check(c, ver, sizeof(ver), file, sizeof(file));
-        if (rc != 0) return rc;              /* 1=已最新 2/3/4=错误 */
-    }
-    snprintf(url, sizeof(url), "%s/%s", c->server_url, file);
+    if (rc != 0) return rc;              /* 1=已最新 2/3/4=错误 */
+    snprintf(url, sizeof(url), "%s/%s", base, file);
     snprintf(zip, sizeof(zip), "%s/%s", c->work_dir, file);
 
     ota_write_status(c, "downloading", ver, "start");
     LOG("下载 %s", url);
-    if (net_download(url, c->token, zip, NULL, err, sizeof(err)) != 0) {
+    if (net_download(url, c->token, c->up_server_name, zip, NULL, err, sizeof(err)) != 0) {
         ERR("下载失败：%s", err);
         ota_write_status(c, "fail", ver, err);
         return 5;
@@ -459,7 +591,13 @@ void ota_status(ota_ctx_t *c)
         puts("state=idle");
         puts("ver=");
     }
-    printf("server=%s\n", c->server_url[0] ? c->server_url : "");
+    {
+        char b0[512], b1[512];
+        if (ota_base_url(c, 0, b0, sizeof(b0)) == 0) printf("server=%s\n", b0);
+        else printf("server=\n");
+        if (ota_base_url(c, 1, b1, sizeof(b1)) == 0) printf("backup=%s\n", b1);
+    }
+    printf("enabled=%d\n", c->enabled);
     printf("model=%s\n", c->model[0] ? c->model : "");
     ota_ver_read(c, local, sizeof(local));
     printf("local_ver=%s\n", local);

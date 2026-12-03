@@ -15,14 +15,18 @@
 #define ERRFILE OTA_TMPDIR "/ota_curl.err"
 
 static void build_cmd(char *cmd, size_t cap, const char *url, const char *token,
-                      const char *outfile, int quiet)
+                      const char *hostname, const char *outfile, int quiet)
 {
-    char hdr[400] = "";
+    char hdr[600] = "";
 
     if (token && token[0]) {
-        snprintf(hdr, sizeof(hdr),
-                 "-H 'Authorization: Bearer %s' "
-                 "-H 'Accept: application/vnd.github.raw+json' ", token);
+        snprintf(hdr + strlen(hdr), sizeof(hdr) - strlen(hdr),
+                 "-H 'Authorization: Bearer %s' ", token);
+    }
+    /* 分离式服务器：地址是 IP:端口，但服务端按域名分流时要用 UP_SERVER_NAME */
+    if (hostname && hostname[0]) {
+        snprintf(hdr + strlen(hdr), sizeof(hdr) - strlen(hdr),
+                 "-H 'Host: %s' ", hostname);
     }
 
     if (outfile) {
@@ -48,25 +52,25 @@ void net_last_error(char *out, int cap)
     out[strcspn(out, "\r\n")] = 0;
 }
 
-char *net_get_text(const char *url, const char *token)
+char *net_get_text(const char *url, const char *token, const char *hostname)
 {
     char cmd[2048];
     char *txt;
 
-    build_cmd(cmd, sizeof(cmd), url, token, NULL, 0);
+    build_cmd(cmd, sizeof(cmd), url, token, hostname, NULL, 0);
     if (system(cmd) != 0) return NULL;
     txt = slurp(OTA_TMPDIR "/ota_get.txt", NULL);
     return txt;
 }
 
-int net_download(const char *url, const char *token, const char *outfile,
-                 const char *sha256, char *err, int errcap)
+int net_download(const char *url, const char *token, const char *hostname,
+                 const char *outfile, const char *sha256, char *err, int errcap)
 {
     char cmd[2048];
     struct stat st;
     char hex[65];
 
-    build_cmd(cmd, sizeof(cmd), url, token, outfile, 0);
+    build_cmd(cmd, sizeof(cmd), url, token, hostname, outfile, 0);
     if (system(cmd) != 0) {
         net_last_error(err, errcap);
         if (!err[0]) snprintf(err, errcap, "curl 失败");

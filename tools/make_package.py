@@ -24,6 +24,8 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
+import subprocess
 import sys
 import zipfile
 
@@ -66,6 +68,8 @@ def main() -> int:
     ap.add_argument("--route", default="any", help="机型标识，fota 会与配置里的 model 比对")
     ap.add_argument("--restart", default="", help="需要重启的服务名，逗号分隔")
     ap.add_argument("--reboot", action="store_true", help="装完重启整机")
+    ap.add_argument("--password", default="",
+                    help="加密升级包（AES-256-CBC），产物名加 .enc 后缀")
     a = ap.parse_args()
 
     if not os.path.isdir(a.src):
@@ -103,19 +107,32 @@ def main() -> int:
         for rel, path in files:
             z.write(path, rel)
 
+    final = a.out
+    if a.password:
+        if not shutil.which("openssl"):
+            die("要用 --password 需要本机有 openssl")
+        enc = a.out + ".enc"
+        # -md sha256 必须写死：openssl 1.0 默认 md5、1.1+ 默认 sha256
+        subprocess.run(["openssl", "enc", "-aes-256-cbc", "-md", "sha256", "-salt",
+                        "-in", a.out, "-out", enc, "-pass", "pass:" + a.password],
+                       check=True)
+        os.remove(a.out)
+        final = enc
+        print("已加密: %s" % enc)
+
     total = sum(e["size"] for e in entries)
-    digest = sha256_of(a.out)
-    print("包: %s" % a.out)
+    digest = sha256_of(final)
+    print("包: %s" % final)
     print("    %s / %d 个文件 / %.1f KB（压缩后 %.1f KB）"
-          % (a.ver, len(entries), total / 1024.0, os.path.getsize(a.out) / 1024.0))
+          % (a.ver, len(entries), total / 1024.0, os.path.getsize(final) / 1024.0))
     print("    sha256 = %s" % digest)
     print()
     print("把下面这段写进服务器目录的 latest.json：")
     print(json.dumps({
         "ver": a.ver,
-        "file": os.path.basename(a.out),
+        "file": os.path.basename(final),
         "sha256": digest,
-        "size": os.path.getsize(a.out),
+        "size": os.path.getsize(final),
     }, ensure_ascii=False, indent=2))
     return 0
 

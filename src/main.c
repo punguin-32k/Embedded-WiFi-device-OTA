@@ -35,7 +35,14 @@ static int cmd_version(ota_ctx_t *c)
     ota_ver_read(c, local, sizeof(local));
     printf("fota          %s\n", OTA_VER_STR);
     printf("firmware      %s\n", local);
-    printf("server        %s\n", c->server_url[0] ? c->server_url : "(未配置)");
+    {
+        char b0[512], b1[512];
+        if (ota_base_url(c, 0, b0, sizeof(b0)) == 0) printf("server        %s\n", b0);
+        else printf("server        (未配置)\n");
+        if (ota_base_url(c, 1, b1, sizeof(b1)) == 0) printf("backup        %s\n", b1);
+        if (c->up_server_name[0]) printf("host_header   %s\n", c->up_server_name);
+        if (!c->enabled) printf("note          fota_enable=0（自动升级已关闭）\n");
+    }
     printf("config        %s\n", c->conf_path);
     printf("work_dir      %s\n", c->work_dir);
     return 0;
@@ -43,10 +50,12 @@ static int cmd_version(ota_ctx_t *c)
 
 static int cmd_check(ota_ctx_t *c)
 {
-    char ver[64], file[256];
-    int rc = ota_check(c, ver, sizeof(ver), file, sizeof(file));
+    char ver[64], file[256], base[512];
+    int rc = ota_check(c, ver, sizeof(ver), file, sizeof(file), base, sizeof(base));
 
-    if (rc == 0) printf("new_ver=%s\nfile=%s\n", ver, file);
+    if (rc == 0) {
+        printf("new_ver=%s\nfile=%s\nserver=%s\n", ver, file, base);
+    }
     return rc;
 }
 
@@ -100,8 +109,8 @@ static void handle_job(ota_ctx_t *c)
     } else if (!strcmp(cmd, "update")) {
         ota_update(c);
     } else if (!strcmp(cmd, "check")) {
-        char v[64], f[256];
-        ota_check(c, v, sizeof(v), f, sizeof(f));
+        char v[64], f[256], b[512];
+        ota_check(c, v, sizeof(v), f, sizeof(f), b, sizeof(b));
     } else {
         ERR("未知作业：%s", cmd);
     }

@@ -8,11 +8,14 @@ https://raw.githubusercontent.com/punguin-32k/Embedded-WiFi-device-OTA/main/Upgr
 
 ## 目录内容
 
-| 文件 | 作用 |
+| 路径 | 作用 |
 |---|---|
-| `latest.json` | 版本索引，`fota -c` 拉的就是它 |
-| `demo-ota-v1.zip` | 示例升级包（可以直接装，装完文件落在 `/tmp/ota-demo/`） |
+| `latest.json` / `demo-ota-v1.zip` | 示例：不加密的包 |
+| `personal/latest.json` / `personal/demo-ota-v3.zip.enc` | 示例：**加密包**（密码 `sz50test`），放自己的固件就放这个目录 |
 | `src/` | 示例包的源文件，`make_package.py` 从这里打包 |
+
+> 自己的固件建议放 `personal/` 子目录，`server_url` 指到
+> `.../Upgrade_Example/personal`，这样示例包和正式包互不干扰。
 
 ## 发一个新版本 = 三步
 

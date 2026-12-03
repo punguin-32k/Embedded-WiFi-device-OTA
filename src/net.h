@@ -6,13 +6,13 @@
 #ifndef OTA_NET_H
 #define OTA_NET_H
 
-/* 取文本内容（返回 malloc 的字符串，调用方 free）。失败返回 NULL。 */
-char *net_get_text(const char *url, const char *token);
+/* hostname 非空时作为 HTTP Host 头（虚拟主机 / 按域名分流），可为 NULL */
+char *net_get_text(const char *url, const char *token, const char *hostname);
 
 /* 下载到文件。成功返回 0。
  * 若 sha256 非空，下载后会校验；不符则删除文件并返回 -1。 */
-int net_download(const char *url, const char *token, const char *outfile,
-                 const char *sha256, char *err, int errcap);
+int net_download(const char *url, const char *token, const char *hostname,
+                 const char *outfile, const char *sha256, char *err, int errcap);
 
 /* 取最近一次 curl 的 stderr，便于报错 */
 void net_last_error(char *out, int cap);
