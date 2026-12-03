@@ -294,6 +294,15 @@ int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap,
         rc = check_one(c, b, new_ver, vercap, file, filecap);
         if (rc == 0 || rc == 1) {
             if (base) snprintf(base, basecap, "%s", b);
+            /* ★ 检查结果写回状态：否则"上次发现新版本"会一直挂着，
+               实际已经是最新了，网页却还显示"检测到新版本" */
+            if (rc == 0) {
+                ota_write_status(c, "update_available", new_ver, "found");
+            } else {
+                char lv[64];
+                ota_ver_read(c, lv, sizeof(lv));
+                ota_write_status(c, "up_to_date", lv, "latest");
+            }
             return rc;
         }
         if (i == 0) {
