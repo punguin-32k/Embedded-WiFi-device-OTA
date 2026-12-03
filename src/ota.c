@@ -273,7 +273,11 @@ int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap,
             if (base) snprintf(base, basecap, "%s", b);
             return rc;
         }
-        if (i == 0) LOG("主服务器失败，改用备用服务器");
+        if (i == 0) {
+            char b1[512];
+            if (ota_base_url(c, 1, b1, sizeof(b1)) == 0)
+                LOG("主服务器失败，改用备用服务器");
+        }
     }
     if (!tried)
         ERR("没有可用的升级服务器：配 server_url，或配 HOST_FIELD/UP_SERVER_PORT/URI_FIELD");
