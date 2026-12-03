@@ -134,7 +134,21 @@ static int run_daemon(ota_ctx_t *c)
 
     LOG("daemon start (pid %d)", (int)getpid());
     for (;;) {
+        /* 每轮重读配置：网页改了 server_url / 间隔，不用重启守护就生效 */
+        ota_ctx_reload(c);
         handle_job(c);
+
+        if (ota_due(c)) {
+            ota_mark_checked(c);
+            if (c->auto_apply) {
+                LOG("定时检测：自动升级");
+                ota_update(c);
+            } else {
+                char v[64], f[256], b[512];
+                int rc = ota_check(c, v, sizeof(v), f, sizeof(f), b, sizeof(b));
+                if (rc == 0) ota_write_status(c, "update_available", v, "found");
+            }
+        }
         sleep(5);
     }
     return 0;

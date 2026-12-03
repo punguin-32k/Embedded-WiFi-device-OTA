@@ -23,6 +23,7 @@ typedef struct {
      *   ② 分离式：server_url 为空时，用下面四个字段拼
      *        http://HOST_FIELD[:UP_SERVER_PORT]URI_FIELD
      *      UP_SERVER_NAME 非空时作为 HTTP Host 头（虚拟主机/按域名分流） */
+    char scheme[8];         /* http / https，分离式拼地址用，也用于补全 server_url */
     char server_url[512];
     char backup_url[512];   /* 备用服务器，主服务器失败时自动重试 */
     char up_server_name[128];
@@ -34,6 +35,10 @@ typedef struct {
     char asset_prefix[128]; /* 文件名前缀，可选 */
     char token[256];        /* 私有源才需要 */
     char model[64];         /* 机型/设备标识；为空则不校验 */
+
+    /* 自动检测 */
+    int  interval_min;      /* 检测间隔（分钟），0 = 关闭定时检测 */
+    int  auto_apply;        /* 1 = 发现新版本自动装；0 = 只报告 */
 } ota_ctx_t;
 
 /* 载入配置：path 为 NULL 时用编译期默认 CONF_PATH */
@@ -60,6 +65,12 @@ int ota_rollback(ota_ctx_t *c);
 
 /* 打印状态（KEY=VALUE） */
 void ota_status(ota_ctx_t *c);
+
+/* 定时检测是否到点（守护里每轮调用）；返回 1 = 该检查了 */
+int ota_due(ota_ctx_t *c);
+
+/* 记录一次检测完成 */
+void ota_mark_checked(ota_ctx_t *c);
 
 /* 状态文件读写（供外部 UI 轮询） */
 void ota_write_status(ota_ctx_t *c, const char *state, const char *ver, const char *msg);

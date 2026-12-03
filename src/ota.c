@@ -45,7 +45,10 @@ static void ctx_defaults(ota_ctx_t *c)
 {
     snprintf(c->work_dir, sizeof(c->work_dir), "/tmp/ota");
     c->enabled = 1;
+    snprintf(c->scheme, sizeof(c->scheme), "http");
     c->server_url[0] = 0;
+    c->interval_min = 0;
+    c->auto_apply = 0;
     c->backup_url[0] = 0;
     c->up_server_name[0] = 0;
     c->host_field[0] = 0;
@@ -77,6 +80,12 @@ void ota_ctx_reload(ota_ctx_t *c)
         snprintf(c->work_dir, sizeof(c->work_dir), "%s", v);
     if ((v = ini_get(&ini, "model", NULL)) && v[0])
         snprintf(c->model, sizeof(c->model), "%s", v);
+    if ((v = ini_get(&ini, "SCHEME", NULL)) && v[0])
+        snprintf(c->scheme, sizeof(c->scheme), "%s", v);
+    if ((v = ini_get(&ini, "interval_min", NULL)) && v[0])
+        c->interval_min = atoi(v);
+    if ((v = ini_get(&ini, "auto_apply", NULL)) && v[0])
+        c->auto_apply = atoi(v) ? 1 : 0;
     if ((v = ini_get(&ini, "zip_password", NULL)) && v[0])
         snprintf(c->zip_password, sizeof(c->zip_password), "%s", v);
     if ((v = ini_get(&ini, "backup_server_url", NULL)) && v[0])
@@ -125,14 +134,20 @@ int ota_base_url(ota_ctx_t *c, int idx, char *out, size_t cap)
 
     out[0] = 0;
     if (simple && simple[0]) {
-        snprintf(out, cap, "%s", simple);
+        /* 允许只写 host/path，协议由 SCHEME 决定 */
+        if (strstr(simple, "://"))
+            snprintf(out, cap, "%s", simple);
+        else
+            snprintf(out, cap, "%s://%s", c->scheme[0] ? c->scheme : "http", simple);
     } else if (idx == 0 && c->host_field[0]) {
         /* 分离式：只对主槽位生效（备用要么给完整地址，要么没有） */
-        if (c->up_server_port == 80)
-            snprintf(out, cap, "http://%s%s", c->host_field, c->uri_field);
+        const char *sc = c->scheme[0] ? c->scheme : "http";
+        int defport = strcmp(sc, "https") ? 80 : 443;
+        if (c->up_server_port == defport)
+            snprintf(out, cap, "%s://%s%s", sc, c->host_field, c->uri_field);
         else
-            snprintf(out, cap, "http://%s:%d%s",
-                     c->host_field, c->up_server_port, c->uri_field);
+            snprintf(out, cap, "%s://%s:%d%s",
+                     sc, c->host_field, c->up_server_port, c->uri_field);
     } else {
         return -1;
     }
@@ -602,6 +617,8 @@ void ota_status(ota_ctx_t *c)
         if (ota_base_url(c, 1, b1, sizeof(b1)) == 0) printf("backup=%s\n", b1);
     }
     printf("enabled=%d\n", c->enabled);
+    printf("interval_min=%d\n", c->interval_min);
+    printf("auto_apply=%d\n", c->auto_apply);
     printf("model=%s\n", c->model[0] ? c->model : "");
     ota_ver_read(c, local, sizeof(local));
     printf("local_ver=%s\n", local);
@@ -609,4 +626,32 @@ void ota_status(ota_ctx_t *c)
         printf("free_work_kb=%ld\n", (long)(vfs.f_bavail * vfs.f_frsize / 1024));
     else
         puts("free_work_kb=0");
+}
+
+/* ------------------------------------------------------------ 定时检测 */
+static void lastcheck_path(ota_ctx_t *c, char *out, size_t cap)
+{
+    paths(c, "ota.lastcheck", out, cap);
+}
+
+int ota_due(ota_ctx_t *c)
+{
+    char p[600], *b;
+    time_t last = 0, now = time(NULL);
+
+    if (!c->enabled || c->interval_min <= 0) return 0;
+    lastcheck_path(c, p, sizeof(p));
+    b = slurp(p, NULL);
+    if (b) { last = (time_t)atol(b); free(b); }
+    if (last <= 0) return 1;
+    if (now < last) return 1;              /* 时钟被改小了，别卡死 */
+    return (now - last) >= (time_t)c->interval_min * 60;
+}
+
+void ota_mark_checked(ota_ctx_t *c)
+{
+    char p[600], buf[64];
+    lastcheck_path(c, p, sizeof(p));
+    snprintf(buf, sizeof(buf), "%ld\n", (long)time(NULL));
+    write_file_atomic(p, buf, (long)strlen(buf));
 }
