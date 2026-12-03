@@ -25,7 +25,7 @@ void cli_usage(void)
 "\n"
 "配置项:\n"
 "  server_url     升级服务器根地址（下面要有 latest.json 与固件包）\n"
-"  asset_prefix   固件包文件名前缀，用于在目录里挑包\n"
+"  asset_prefix   固件包文件名前缀（可选，默认不校验）\n"
 "  token          私有源需要的令牌（可选）\n"
 "  work_dir       临时目录，必须可写，建议 tmpfs（默认 /tmp/ota）\n"
 "  model          机型标识；非空时与包内 manifest 的 route 比对\n"

@@ -45,7 +45,9 @@ static void ctx_defaults(ota_ctx_t *c)
 {
     snprintf(c->work_dir, sizeof(c->work_dir), "/tmp/ota");
     c->server_url[0] = 0;
-    snprintf(c->asset_prefix, sizeof(c->asset_prefix), "firmware-");
+    /* 默认不校验前缀：latest.json 里已经明确写了 file 名，
+       前缀只在"服务器目录里堆了很多包、想额外兜一道"时才用 */
+    c->asset_prefix[0] = 0;
     c->token[0] = 0;
     c->model[0] = 0;
 }
@@ -139,9 +141,9 @@ void ota_write_status(ota_ctx_t *c, const char *state, const char *ver, const ch
 int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap)
 {
     char url[1024], idx[600], local[64];
+    char fv[64], fs[256];        /* ★ 必须先拷出来：json_free 之后原指针就悬空了 */
     char *txt;
     jval *root;
-    const char *fv, *fs, *fsh;
 
     if (new_ver) new_ver[0] = 0;
     if (file) file[0] = 0;
@@ -170,9 +172,8 @@ int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap)
         json_free(root);
         return 4;
     }
-    fv = json_str(root, "ver", "");
-    fs = json_str(root, "file", "");
-    fsh = json_str(root, "sha256", NULL);
+    snprintf(fv, sizeof(fv), "%s", json_str(root, "ver", ""));
+    snprintf(fs, sizeof(fs), "%s", json_str(root, "file", ""));
 
     if (!fv[0] || !fs[0]) {
         ERR("latest.json 缺 ver/file");
@@ -184,11 +185,10 @@ int ota_check(ota_ctx_t *c, char *new_ver, int vercap, char *file, int filecap)
         json_free(root);
         return 4;
     }
+    json_free(root);
 
     if (new_ver) snprintf(new_ver, vercap, "%s", fv);
     if (file) snprintf(file, filecap, "%s", fs);
-    (void)fsh;
-    json_free(root);
 
     ota_ver_read(c, local, sizeof(local));
     LOG("远端 %s / 本地 %s", fv, local);
