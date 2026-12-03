@@ -1,3 +1,4 @@
 *.o
 fota
+fota.*
 src/*.o
