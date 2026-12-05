@@ -252,6 +252,9 @@ static int check_one(ota_ctx_t *c, const char *base,
 {
     char url[1024], idx[700], local[64];
     char fv[64], fs[256];        /* ★ 必须先拷出来：json_free 之后原指针就悬空了 */
+    char meta_date[32] = "";
+    char meta_notes[2048] = "";
+    long meta_size = 0;
     char *txt;
     jval *root;
     int via_sel = 0;             /* 本轮是否选中了 via（中间版本） */
@@ -278,6 +281,40 @@ static int check_one(ota_ctx_t *c, const char *base,
     }
     snprintf(fv, sizeof(fv), "%s", json_str(root, "ver", ""));
     snprintf(fs, sizeof(fs), "%s", json_str(root, "file", ""));
+    /* ★★★ 2026-12-06：**按型号取包（models 映射）**。
+       latest.json 可以是：
+         { "ver":"V93", "file":"...any.zip",        // 顶层：给老 fota 的兜底/引导包
+           "models": {
+             "ac886":  { "ver":"V93","file":"...ac886.zip","sha256":..,"size":.. },
+             "ax1200": { "ver":"V93","file":"...ax1200.zip", ... } } }
+       设备配了 model= 时优先用 models[model]，**下载前就选对包**，
+       不再出现"AX1200 下 13MB 的 AC886 包再被拒"。
+       老 fota 不认 models，只会走顶层 any 包 —— 装上后新 fota 再取专属包。 */
+    if (c->model[0]) {
+        jval *ms = json_get(root, "models");
+        if (ms && ms->t == J_OBJ) {
+            jval *me = json_get(ms, c->model);
+            if (me && me->t == J_OBJ) {
+                const char *mv = json_str(me, "ver", "");
+                const char *mf = json_str(me, "file", "");
+                if (mv[0] && mf[0]) {
+                    snprintf(fv, sizeof(fv), "%s", mv);
+                    snprintf(fs, sizeof(fs), "%s", mf);
+                    LOG("按型号取包：%s -> %s", c->model, mf);
+                    /* 型号条目自己的说明优先 */
+                    {
+                        const char *md = json_str(me, "date", "");
+                        const char *mn = json_str(me, "notes", "");
+                        double msz = json_num(me, "size", 0);
+                        if (md[0]) snprintf(meta_date, sizeof(meta_date), "%s", md);
+                        if (mn[0]) snprintf(meta_notes, sizeof(meta_notes), "%s", mn);
+                        if (msz > 0) meta_size = (long)msz;
+                    }
+                }
+            }
+        }
+    }
+
     /* ★★★ 2026-12-06：**分级升级（via 链）**。
        latest.json 可以带 "via": {ver,file,...}，表示"必须先装这一版"。
        例：设备在 V88，远端最新 V93，但 V93 要求先过 V91 ——
@@ -343,12 +380,13 @@ static int check_one(ota_ctx_t *c, const char *base,
         {
             if (!via_sel) {
                 paths(c, "ota.remote.date", rp2, sizeof(rp2));
-                snprintf(buf, sizeof(buf), "%s\n", d ? d : "");
+                snprintf(buf, sizeof(buf), "%s\n", meta_date[0] ? meta_date : (d ? d : ""));
                 write_file_atomic(rp2, buf, (long)strlen(buf));
                 paths(c, "ota.remote.notes", rp2, sizeof(rp2));
-                write_file_atomic(rp2, n ? n : "", (long)strlen(n ? n : ""));
+                if (meta_notes[0]) write_file_atomic(rp2, meta_notes, (long)strlen(meta_notes));
+                else write_file_atomic(rp2, n ? n : "", (long)strlen(n ? n : ""));
                 paths(c, "ota.remote.size", rp2, sizeof(rp2));
-                snprintf(buf, sizeof(buf), "%ld\n", (long)sz);
+                snprintf(buf, sizeof(buf), "%ld\n", meta_size > 0 ? meta_size : (long)sz);
                 write_file_atomic(rp2, buf, (long)strlen(buf));
             }
         }
