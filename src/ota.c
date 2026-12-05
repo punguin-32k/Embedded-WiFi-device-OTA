@@ -277,6 +277,58 @@ static int check_one(ota_ctx_t *c, const char *base,
     }
     snprintf(fv, sizeof(fv), "%s", json_str(root, "ver", ""));
     snprintf(fs, sizeof(fs), "%s", json_str(root, "file", ""));
+    /* ★★★ 2026-12-06：**分级升级（via 链）**。
+       latest.json 可以带 "via": {ver,file,...}，表示"必须先装这一版"。
+       例：设备在 V88，远端最新 V93，但 V93 要求先过 V91 ——
+       这里就会把目标改写成 V91；装完 V91 后下一轮检测自然拿到 V93。
+       允许嵌套 via（V93 -> V91 -> V88），从外往里走，取**最后一个仍高于本地**的。
+       注意：必须用本地版本号判断，所以先读 local。 */
+    {
+        char local0[64];
+        jval *vobj;
+        int hop = 0;
+        jval *sel = NULL;
+
+        ota_ver_read(c, local0, sizeof(local0));
+        vobj = json_get(root, "via");
+        while (vobj && vobj->t == J_OBJ && hop < 5) {
+            const char *vv = json_str(vobj, "ver", "");
+            const char *vf = json_str(vobj, "file", "");
+            if (!vv[0] || !vf[0]) break;
+            if (ver_core(vv) > ver_core(local0)) {
+                snprintf(fv, sizeof(fv), "%s", vv);
+                snprintf(fs, sizeof(fs), "%s", vf);
+                sel = vobj;
+                hop++;
+            }
+            vobj = json_get(vobj, "via");
+        }
+        if (sel) {
+            LOG("分级升级：本地 %s，先装中间版本 %s", local0, fv);
+            /* 中间版本自己的说明优先 */
+            {
+                char rp2[600], buf[4096];
+                const char *vd = json_str(sel, "date", "");
+                const char *vn = json_str(sel, "notes", "");
+                double vsz = json_num(sel, "size", 0);
+                if (vd && vd[0]) {
+                    paths(c, "ota.remote.date", rp2, sizeof(rp2));
+                    snprintf(buf, sizeof(buf), "%s\n", vd);
+                    write_file_atomic(rp2, buf, (long)strlen(buf));
+                }
+                if (vn && vn[0]) {
+                    paths(c, "ota.remote.notes", rp2, sizeof(rp2));
+                    write_file_atomic(rp2, vn, (long)strlen(vn));
+                }
+                if (vsz > 0) {
+                    paths(c, "ota.remote.size", rp2, sizeof(rp2));
+                    snprintf(buf, sizeof(buf), "%ld\n", (long)vsz);
+                    write_file_atomic(rp2, buf, (long)strlen(buf));
+                }
+            }
+        }
+    }
+
     /* ★ 2026-12-06：版本号/发布日期/更新说明/体积都从 latest.json 里取，
        落到 work_dir 下的小文件 —— 这样"看版本和更新内容"根本不用拉整包。 */
     {
@@ -284,14 +336,22 @@ static int check_one(ota_ctx_t *c, const char *base,
         const char *d = json_str(root, "date", "");
         const char *n = json_str(root, "notes", "");
         double sz = json_num(root, "size", 0);
-        paths(c, "ota.remote.date", rp2, sizeof(rp2));
-        snprintf(buf, sizeof(buf), "%s\n", d ? d : "");
-        write_file_atomic(rp2, buf, (long)strlen(buf));
-        paths(c, "ota.remote.notes", rp2, sizeof(rp2));
-        write_file_atomic(rp2, n ? n : "", (long)strlen(n ? n : ""));
-        paths(c, "ota.remote.size", rp2, sizeof(rp2));
-        snprintf(buf, sizeof(buf), "%ld\n", (long)sz);
-        write_file_atomic(rp2, buf, (long)strlen(buf));
+        /* 如果上面已经选了 via，就以 via 的说明为准，这里不再覆盖 */
+        {
+            char cur[8] = "";
+            paths(c, "ota.remote.notes", rp2, sizeof(rp2));
+            { FILE *cf2 = fopen(rp2, "r"); if (cf2) { fgets(cur, sizeof(cur), cf2); fclose(cf2); } }
+            if (cur[0] == 0) {
+                paths(c, "ota.remote.date", rp2, sizeof(rp2));
+                snprintf(buf, sizeof(buf), "%s\n", d ? d : "");
+                write_file_atomic(rp2, buf, (long)strlen(buf));
+                paths(c, "ota.remote.notes", rp2, sizeof(rp2));
+                write_file_atomic(rp2, n ? n : "", (long)strlen(n ? n : ""));
+                paths(c, "ota.remote.size", rp2, sizeof(rp2));
+                snprintf(buf, sizeof(buf), "%ld\n", (long)sz);
+                write_file_atomic(rp2, buf, (long)strlen(buf));
+            }
+        }
     }
     if (!fv[0] || !fs[0]) {
         ERR("latest.json 缺 ver/file");
