@@ -52,12 +52,18 @@ static void ctx_defaults(ota_ctx_t *c)
        客户要换仓库：fota -set server_url <新地址> 覆盖即可。 */
     snprintf(c->server_url, sizeof(c->server_url), "%s",
              "https://raw.githubusercontent.com/punguin-32k/Embedded-WiFi-device-OTA/main/Upgrade_Example/personal");
+    /* ★ 备用源：jsDelivr 的 GitHub 镜像。实测国内电信网络下
+       raw.githubusercontent.com 会直接超时（30 秒 0 字节），而 jsDelivr 1.4 秒就返回；
+       代价是 jsDelivr 对 @main 有小时级缓存，新版本可能晚一点可见 —— 可以接受。 */
+    snprintf(c->backup_url, sizeof(c->backup_url), "%s",
+             "https://cdn.jsdelivr.net/gh/punguin-32k/Embedded-WiFi-device-OTA@main/Upgrade_Example/personal");
     c->interval_min = 15;
     c->auto_apply = 1;
-    c->backup_url[0] = 0;
+    /* ★ 注意：这里**不能**再写 c->backup_url[0]=0 —— 会把上面设置的 jsDelivr
+       备用源清掉（踩过一次：二进制里有字符串，运行时却是空，主源挂了也不切）。 */
     c->up_server_name[0] = 0;
     c->host_field[0] = 0;
-    c->up_server_port = 80;
+    c->up_server_port = strcmp(c->scheme, "https") ? 80 : 443;
     c->uri_field[0] = 0;
     c->zip_password[0] = 0;
     /* 默认不校验前缀：latest.json 里已经明确写了 file 名，
@@ -720,7 +726,9 @@ void ota_status(ota_ctx_t *c)
             char *q = b;
             while (*q) {
                 if (*q == '\n') fputs("\\n", stdout);
-                else if (*q != '\r') fputc(*q, stdout);
+                /* ★ 必须转 unsigned char：ARM 上 char 有符号，
+                   中文 UTF-8 字节(>=0x80) 会变负数，fputc 出来就是乱码 */
+                else if (*q != '\r') fputc((unsigned char)*q, stdout);
                 q++;
             }
             free(b);
