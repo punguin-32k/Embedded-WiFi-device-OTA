@@ -671,7 +671,20 @@ int ota_apply(ota_ctx_t *c, const char *zip, int dry)
         }
     }
 
-    ver_write(c, g_ver);
+    /* ★ 2026-12-06：**别用 manifest 的 ver 覆盖包自带的 ota.ver**。
+       包里（routes/<机型>/data/.../ota.ver）带的是带型号的完整标签
+       （SZ50-V510-AC886-V92），而 manifest 只有 V92。
+       以前无条件 ver_write 会把标签冲成 "V92"，概览页就少了型号。
+       规则：包里的版本核心号与 manifest 一致就保留包里的；否则才写 manifest 的。 */
+    {
+        char cur[64];
+        ota_ver_read(c, cur, sizeof(cur));
+        if (!cur[0] || !strcmp(cur, "unknown") || ver_core(cur) != ver_core(g_ver)) {
+            ver_write(c, g_ver);
+        } else {
+            LOG("保留包内版本标签：%s", cur);
+        }
+    }
     ota_write_status(c, "ok", g_ver, "installed");
     LOG("安装完成：%s", g_ver);
 
