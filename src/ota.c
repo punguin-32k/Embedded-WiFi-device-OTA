@@ -254,6 +254,7 @@ static int check_one(ota_ctx_t *c, const char *base,
     char fv[64], fs[256];        /* ★ 必须先拷出来：json_free 之后原指针就悬空了 */
     char *txt;
     jval *root;
+    int via_sel = 0;             /* 本轮是否选中了 via（中间版本） */
 
     snprintf(url, sizeof(url), "%s/latest.json", base);
     snprintf(idx, sizeof(idx), "%s/latest.json", c->work_dir);
@@ -304,6 +305,7 @@ static int check_one(ota_ctx_t *c, const char *base,
             vobj = json_get(vobj, "via");
         }
         if (sel) {
+            via_sel = 1;
             LOG("分级升级：本地 %s，先装中间版本 %s", local0, fv);
             /* 中间版本自己的说明优先 */
             {
@@ -336,12 +338,10 @@ static int check_one(ota_ctx_t *c, const char *base,
         const char *d = json_str(root, "date", "");
         const char *n = json_str(root, "notes", "");
         double sz = json_num(root, "size", 0);
-        /* 如果上面已经选了 via，就以 via 的说明为准，这里不再覆盖 */
+        /* 本轮选了 via 就以 via 的说明为准；否则每轮都用主条目刷新，
+           避免上一轮的中间版本说明残留（踩过：测试后 remote_date 一直是旧值） */
         {
-            char cur[8] = "";
-            paths(c, "ota.remote.notes", rp2, sizeof(rp2));
-            { FILE *cf2 = fopen(rp2, "r"); if (cf2) { fgets(cur, sizeof(cur), cf2); fclose(cf2); } }
-            if (cur[0] == 0) {
+            if (!via_sel) {
                 paths(c, "ota.remote.date", rp2, sizeof(rp2));
                 snprintf(buf, sizeof(buf), "%s\n", d ? d : "");
                 write_file_atomic(rp2, buf, (long)strlen(buf));
