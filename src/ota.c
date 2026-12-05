@@ -45,10 +45,15 @@ static void ctx_defaults(ota_ctx_t *c)
 {
     snprintf(c->work_dir, sizeof(c->work_dir), "/tmp/ota");
     c->enabled = 1;
-    snprintf(c->scheme, sizeof(c->scheme), "http");
-    c->server_url[0] = 0;
-    c->interval_min = 0;
-    c->auto_apply = 0;
+    snprintf(c->scheme, sizeof(c->scheme), "https");
+    /* ★★★ 2026-12-06：**默认就指向我们自己的升级仓库**。
+       这样 ota.ini 丢了、刚恢复出厂、或者压根没生成过配置的机器，
+       fota 起来也能自己检查更新（15 分钟一次、自动装）。
+       客户要换仓库：fota -set server_url <新地址> 覆盖即可。 */
+    snprintf(c->server_url, sizeof(c->server_url), "%s",
+             "https://raw.githubusercontent.com/punguin-32k/Embedded-WiFi-device-OTA/main/Upgrade_Example/personal");
+    c->interval_min = 15;
+    c->auto_apply = 1;
     c->backup_url[0] = 0;
     c->up_server_name[0] = 0;
     c->host_field[0] = 0;
@@ -159,13 +164,41 @@ int ota_base_url(ota_ctx_t *c, int idx, char *out, size_t cap)
 
 /* ------------------------------------------------------------ 版本 */
 /* 只比第一段数字：v82 / v83 / 2024.1 这类都能用 */
+/* 版本核心号：取字符串里**最后一个** V<数字>（没有就退回最后一段数字）。
+   为什么要这样：我们的版本串是 SZ50-V510-AX1200-V92，
+   老实现取"第一个数字"会从 SZ50 里取到 50，跟远端 v3 比就永远判错。 */
+static int ver_core(const char *s)
+{
+    const char *p = s, *last = NULL, *q;
+
+    while (p && *p) {
+        q = strchr(p, 'V');
+        if (!q) q = strchr(p, 'v');
+        if (!q) break;
+        if (isdigit((unsigned char)q[1])) {
+            last = q + 1;
+            p = q + 1;
+        } else {
+            p = q + 1;
+        }
+    }
+    if (last) return atoi(last);
+    /* 兜底：最后一段连续数字 */
+    {
+        const char *r = s, *best = NULL;
+        while (*r) {
+            if (isdigit((unsigned char)*r)) {
+                best = r;
+                while (isdigit((unsigned char)*r)) r++;
+            } else r++;
+        }
+        return best ? atoi(best) : 0;
+    }
+}
+
 int ota_version_gt(const char *a, const char *b)
 {
-    const char *pa = a, *pb = b;
-
-    while (*pa && !isdigit((unsigned char)*pa)) pa++;
-    while (*pb && !isdigit((unsigned char)*pb)) pb++;
-    return atoi(pa) > atoi(pb);
+    return ver_core(a) > ver_core(b);
 }
 
 void ota_ver_read(ota_ctx_t *c, char *out, int cap)
@@ -238,6 +271,22 @@ static int check_one(ota_ctx_t *c, const char *base,
     }
     snprintf(fv, sizeof(fv), "%s", json_str(root, "ver", ""));
     snprintf(fs, sizeof(fs), "%s", json_str(root, "file", ""));
+    /* ★ 2026-12-06：版本号/发布日期/更新说明/体积都从 latest.json 里取，
+       落到 work_dir 下的小文件 —— 这样"看版本和更新内容"根本不用拉整包。 */
+    {
+        char rp2[600], buf[4096];
+        const char *d = json_str(root, "date", "");
+        const char *n = json_str(root, "notes", "");
+        double sz = json_num(root, "size", 0);
+        paths(c, "ota.remote.date", rp2, sizeof(rp2));
+        snprintf(buf, sizeof(buf), "%s\n", d ? d : "");
+        write_file_atomic(rp2, buf, (long)strlen(buf));
+        paths(c, "ota.remote.notes", rp2, sizeof(rp2));
+        write_file_atomic(rp2, n ? n : "", (long)strlen(n ? n : ""));
+        paths(c, "ota.remote.size", rp2, sizeof(rp2));
+        snprintf(buf, sizeof(buf), "%ld\n", (long)sz);
+        write_file_atomic(rp2, buf, (long)strlen(buf));
+    }
     if (!fv[0] || !fs[0]) {
         ERR("latest.json 缺 ver/file");
         json_free(root);
@@ -650,6 +699,33 @@ void ota_status(ota_ctx_t *c)
         } else {
             printf("remote_ver=\n");
         }
+    }
+    {
+        char rp[600], *b;
+        paths(c, "ota.remote.date", rp, sizeof(rp));
+        b = slurp(rp, NULL);
+        if (b) { b[strcspn(b, "\r\n")] = 0; printf("remote_date=%s\n", b); free(b); }
+        else puts("remote_date=");
+
+        paths(c, "ota.remote.size", rp, sizeof(rp));
+        b = slurp(rp, NULL);
+        if (b) { b[strcspn(b, "\r\n")] = 0; printf("remote_size=%s\n", b); free(b); }
+        else puts("remote_size=0");
+
+        paths(c, "ota.remote.notes", rp, sizeof(rp));
+        b = slurp(rp, NULL);
+        printf("remote_notes=");
+        if (b) {
+            /* 多行 -> 单行，换行变字面量 \\n，前端 split 回来 */
+            char *q = b;
+            while (*q) {
+                if (*q == '\n') fputs("\\n", stdout);
+                else if (*q != '\r') fputc(*q, stdout);
+                q++;
+            }
+            free(b);
+        }
+        puts("");
     }
     if (statvfs(c->work_dir, &vfs) == 0)
         printf("free_work_kb=%ld\n", (long)(vfs.f_bavail * vfs.f_frsize / 1024));
