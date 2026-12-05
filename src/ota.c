@@ -33,6 +33,7 @@ static fent_t g_f[MAXFILES];
 static int    g_nf;
 static char   g_ver[64], g_route[24], g_restart[256];
 static long   g_remote_size = 0;      /* 远端包的字节数，下载进度用 */
+static void progress_write(ota_ctx_t *c, const char *phase, long done, long total);
 static int    g_reboot;
 
 /* ------------------------------------------------------------ 路径 */
@@ -650,6 +651,9 @@ int ota_apply(ota_ctx_t *c, const char *zip, int dry)
     snprintf(stage, sizeof(stage), "%s/stage", c->work_dir);
     mkdir_p(c->work_dir);
     LOG("解压到 %s", stage);
+    /* ★ 2026-12-06：解压在这颗 CPU 上要 20~30 秒，这段时间网页只看到
+       "installing + 上一步的 100%"，很困惑。单独报一个 extract 阶段。 */
+    progress_write(c, "extract", 0, 0);
     snprintf(cmd, sizeof(cmd),
              "rm -rf '%s' && mkdir -p '%s' && unzip -o -q '%s' -d '%s' 2>%s/unzip.err",
              stage, stage, pkg, stage, c->work_dir);
@@ -745,7 +749,9 @@ static void progress_write(ota_ctx_t *c, const char *phase, long done, long tota
 {
     char p[700];
     FILE *f;
-    paths(c, "ota.progress", p, sizeof(p));
+    /* ★ 进度文件必须放 work_dir：start-ota.sh 也写这里（$WORK/ota.progress）。
+       paths() 走的是配置目录，两边会对不上 —— 踩过一次，安装阶段的进度永远不显示。 */
+    snprintf(p, sizeof(p), "%s/ota.progress", c->work_dir);
     f = fopen(p, "w");
     if (!f) return;
     fprintf(f, "phase=%s\ndone=%ld\ntotal=%ld\nts=%ld\n",
@@ -903,7 +909,7 @@ void ota_status(ota_ctx_t *c)
     }
     {
         char pp[700], *b2;
-        paths(c, "ota.progress", pp, sizeof(pp));
+        snprintf(pp, sizeof(pp), "%s/ota.progress", c->work_dir);
         b2 = slurp(pp, NULL);
         if (b2) {
             char *ln2 = b2;

@@ -1,22 +1,22 @@
 {
   "ver": "V94",
   "date": "2026-12-06",
-  "notes": "V94（升级页增强）\n1. 升级页新增「立刻下载并安装」按钮，检测到新版本可一键执行\n2. 新增进度条：下载显示 xx% 与 MB，安装/校验显示文件数进度\n3. fota 下载走 fork + 轮询文件大小实时报进度，安装阶段由 start-ota.sh 每 20 个文件报一次\n4. /do/ota/apply 新增：后台起 fota -d，前端轮询 /do/ota/status",
-  "file": "SZ50-Air-V94-ac886-09587aa3.zip",
-  "sha256": "09587aa30903e3262d03ce63c79f4bf4d9283b5c4ce5ecab0b381898cfc59830",
-  "size": 14036353,
+  "notes": "V94（升级页增强）\n1. 升级页新增「立刻下载并安装」按钮，检测到新版本可一键执行\n2. 进度条：下载显示百分比与 MB，解压显示「解压中」，安装显示 已装/总数 文件\n3. fota 下载 fork + 轮询文件大小报进度；start-ota.sh 每 20 个文件报一次，复验阶段单独上报\n4. 新增解压阶段（这台 CPU 解压要 20~30 秒，以前这段时间只显示上一步的 100%）\n5. /do/ota/apply：后台起 fota -d，网页轮询 /do/ota/status",
+  "file": "SZ50-Air-V94-ac886-a26af595.zip",
+  "sha256": "a26af595eabf63371f65b2b7f43c32b6c46c01b5f2b266a6c49eadeccac75210",
+  "size": 14037050,
   "models": {
     "ac886": {
       "ver": "V94",
-      "file": "SZ50-Air-V94-ac886-09587aa3.zip",
-      "sha256": "09587aa30903e3262d03ce63c79f4bf4d9283b5c4ce5ecab0b381898cfc59830",
-      "size": 14036353
+      "file": "SZ50-Air-V94-ac886-a26af595.zip",
+      "sha256": "a26af595eabf63371f65b2b7f43c32b6c46c01b5f2b266a6c49eadeccac75210",
+      "size": 14037050
     },
     "ax1200": {
       "ver": "V94",
-      "file": "SZ50-Air-V94-ax1200-5cac4437.zip",
-      "sha256": "5cac4437defe8f2511ca876f7d027b07146bf4ef94bda01e5d5681efa3610c8f",
-      "size": 14038288
+      "file": "SZ50-Air-V94-ax1200-ff16f8dd.zip",
+      "sha256": "ff16f8dd4a2080610f799679da66a2b44c97db88fc3a211e01b4ac44c38002cf",
+      "size": 14038983
     }
   }
 }
