@@ -32,6 +32,7 @@ typedef struct {
 static fent_t g_f[MAXFILES];
 static int    g_nf;
 static char   g_ver[64], g_route[24], g_restart[256];
+static long   g_remote_size = 0;      /* 远端包的字节数，下载进度用 */
 static int    g_reboot;
 
 /* ------------------------------------------------------------ 路径 */
@@ -281,6 +282,7 @@ static int check_one(ota_ctx_t *c, const char *base,
     }
     snprintf(fv, sizeof(fv), "%s", json_str(root, "ver", ""));
     snprintf(fs, sizeof(fs), "%s", json_str(root, "file", ""));
+    g_remote_size = (long)json_num(root, "size", 0);
     /* ★★★ 2026-12-06：**按型号取包（models 映射）**。
        latest.json 可以是：
          { "ver":"V93", "file":"...any.zip",        // 顶层：给老 fota 的兜底/引导包
@@ -308,7 +310,7 @@ static int check_one(ota_ctx_t *c, const char *base,
                         double msz = json_num(me, "size", 0);
                         if (md[0]) snprintf(meta_date, sizeof(meta_date), "%s", md);
                         if (mn[0]) snprintf(meta_notes, sizeof(meta_notes), "%s", mn);
-                        if (msz > 0) meta_size = (long)msz;
+                        if (msz > 0) { meta_size = (long)msz; g_remote_size = meta_size; }
                     }
                 }
             }
@@ -360,6 +362,7 @@ static int check_one(ota_ctx_t *c, const char *base,
                     write_file_atomic(rp2, vn, (long)strlen(vn));
                 }
                 if (vsz > 0) {
+                    g_remote_size = (long)vsz;
                     paths(c, "ota.remote.size", rp2, sizeof(rp2));
                     snprintf(buf, sizeof(buf), "%ld\n", (long)vsz);
                     write_file_atomic(rp2, buf, (long)strlen(buf));
@@ -734,6 +737,58 @@ int ota_apply(ota_ctx_t *c, const char *zip, int dry)
     return 0;
 }
 
+/* ------------------------------------------------------------ 进度
+ * ★ 2026-12-06：网页要显示"下载 xx% / 安装 n/N"，所以进度单独落一个文件，
+ *   由 -status 读出来（phase/done/total）。下载阶段没法从 curl 里拿回调，
+ *   就用 fork + 轮询目标文件大小；安装阶段由 start-ota.sh 自己写。 */
+static void progress_write(ota_ctx_t *c, const char *phase, long done, long total)
+{
+    char p[700];
+    FILE *f;
+    paths(c, "ota.progress", p, sizeof(p));
+    f = fopen(p, "w");
+    if (!f) return;
+    fprintf(f, "phase=%s\ndone=%ld\ntotal=%ld\nts=%ld\n",
+            phase, done, total, (long)time(NULL));
+    fclose(f);
+}
+
+static int download_with_progress(ota_ctx_t *c, const char *url, const char *out,
+                                  long total, char *err, int errcap)
+{
+    pid_t pid;
+    int st = 0, rc = -1;
+    struct stat sb;
+
+    progress_write(c, "download", 0, total);
+    pid = fork();
+    if (pid == 0) {
+        /* 子进程：阻塞下载（net_download 内部是 system(curl)） */
+        _exit(net_download(url, c->token, c->up_server_name, out, NULL,
+                           err, errcap) == 0 ? 0 : 1);
+    }
+    if (pid < 0) {
+        /* fork 不了就退回同步下载（没有进度，但功能不丢） */
+        rc = net_download(url, c->token, c->up_server_name, out, NULL, err, errcap);
+        progress_write(c, "download", total, total);
+        return rc;
+    }
+    for (;;) {
+        pid_t w = waitpid(pid, &st, WNOHANG);
+        long done = 0;
+        if (stat(out, &sb) == 0 && sb.st_size > 0) done = (long)sb.st_size;
+        progress_write(c, "download", done, total);
+        if (w == pid) {
+            rc = (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : -1;
+            break;
+        }
+        if (w < 0) break;
+        usleep(300 * 1000);
+    }
+    if (rc == 0) progress_write(c, "download", total, total);
+    return rc;
+}
+
 int ota_update(ota_ctx_t *c)
 {
     char ver[64], file[256], base[512], url[1200], zip[900], err[256];
@@ -745,7 +800,7 @@ int ota_update(ota_ctx_t *c)
 
     ota_write_status(c, "downloading", ver, "start");
     LOG("下载 %s", url);
-    if (net_download(url, c->token, c->up_server_name, zip, NULL, err, sizeof(err)) != 0) {
+    if (download_with_progress(c, url, zip, g_remote_size, err, sizeof(err)) != 0) {
         ERR("下载失败：%s", err);
         ota_write_status(c, "fail", ver, err);
         return 5;
@@ -845,6 +900,22 @@ void ota_status(ota_ctx_t *c)
             free(b);
         }
         puts("");
+    }
+    {
+        char pp[700], *b2;
+        paths(c, "ota.progress", pp, sizeof(pp));
+        b2 = slurp(pp, NULL);
+        if (b2) {
+            char *ln2 = b2;
+            while (ln2 && *ln2) {
+                char *nl3 = strchr(ln2, '\n');
+                if (nl3) *nl3 = 0;
+                if (ln2[0]) puts(ln2);
+                if (!nl3) break;
+                ln2 = nl3 + 1;
+            }
+            free(b2);
+        }
     }
     if (statvfs(c->work_dir, &vfs) == 0)
         printf("free_work_kb=%ld\n", (long)(vfs.f_bavail * vfs.f_frsize / 1024));

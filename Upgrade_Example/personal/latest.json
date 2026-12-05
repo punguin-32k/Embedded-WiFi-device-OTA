@@ -1,22 +1,22 @@
 {
-  "ver": "V93",
+  "ver": "V94",
   "date": "2026-12-06",
-  "notes": "V93（双型号 OTA）\n1. 远端清单支持 models 映射：按机型取包，AX1200 不再下载 AC886 的包\n2. fota 在下载前就按 model= 选对包，省流量也避免\"机型不匹配\"卡住\n3. 顶层条目保留给老 fota（不加 models 也照常工作）\n4. 其余内容同 V92（概览页、免重启切卡、双待）",
-  "file": "SZ50-Air-V93-ac886-580f6e2b.zip",
-  "sha256": "580f6e2b85542c14dbfba64488399a089e49d2ce7a5f412ec4bb909436e05666",
-  "size": 14033103,
+  "notes": "V94（升级页增强）\n1. 升级页新增「立刻下载并安装」按钮，检测到新版本可一键执行\n2. 新增进度条：下载显示 xx% 与 MB，安装/校验显示文件数进度\n3. fota 下载走 fork + 轮询文件大小实时报进度，安装阶段由 start-ota.sh 每 20 个文件报一次\n4. /do/ota/apply 新增：后台起 fota -d，前端轮询 /do/ota/status",
+  "file": "SZ50-Air-V94-ac886-09587aa3.zip",
+  "sha256": "09587aa30903e3262d03ce63c79f4bf4d9283b5c4ce5ecab0b381898cfc59830",
+  "size": 14036353,
   "models": {
     "ac886": {
-      "ver": "V93",
-      "file": "SZ50-Air-V93-ac886-580f6e2b.zip",
-      "sha256": "580f6e2b85542c14dbfba64488399a089e49d2ce7a5f412ec4bb909436e05666",
-      "size": 14033103
+      "ver": "V94",
+      "file": "SZ50-Air-V94-ac886-09587aa3.zip",
+      "sha256": "09587aa30903e3262d03ce63c79f4bf4d9283b5c4ce5ecab0b381898cfc59830",
+      "size": 14036353
     },
     "ax1200": {
-      "ver": "V93",
-      "file": "SZ50-Air-V93-ax1200-3f2ace7d.zip",
-      "sha256": "3f2ace7d73b239f470fb153bd16da4cd2e66b2853cc2e1e1a1fef21a3e77b9ce",
-      "size": 14035042
+      "ver": "V94",
+      "file": "SZ50-Air-V94-ax1200-5cac4437.zip",
+      "sha256": "5cac4437defe8f2511ca876f7d027b07146bf4ef94bda01e5d5681efa3610c8f",
+      "size": 14038288
     }
   }
 }
