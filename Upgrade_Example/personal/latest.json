@@ -1,22 +1,22 @@
 {
-  "ver": "V97",
+  "ver": "V98",
   "date": "2026-12-06",
-  "notes": "V97（继续修 OTA 回归）\n1. 修复中文 SSID 让概览页解析失败：hostapd_cli 把非 ASCII 输出成\n   \\xe4\\xbc\\x81 这种字面量，塞进 JSON 就是非法转义。\n   改为从配置读 ssid/ssid2（hex 自己解），再做 JSON 转义\n2. 承 V96：/sbin/atcmd 权限、模式设置缺\"关闭\"选项\n3. OTA 不会恢复出厂：包里不含 cfg.db / commoncfg / cloud.conf",
-  "file": "SZ50-Air-V97-ac886-752f7123.zip",
-  "sha256": "752f7123941ff7c0fe32717ef5ef52524674cf0ac947afba30283d44f173592e",
-  "size": 14037258,
+  "notes": "V98（断流加固，对齐客户在 Pro 上的修复）\n1. net_rescue.sh 升级为权威对账器：每 2 秒同时保证三条不变式\n   INPUT -i <桥> ACCEPT / FORWARD -i <桥> ACCEPT / nat -o <WAN> MASQUERADE\n   （老版本只在 INPUT 策略为 DROP 时才动，FORWARD 与 nat 完全不管）\n2. WAN 从默认路由动态取，桥名自动探测；日志按类别 30 秒节流\n3. v510_guard.sh：检测到 /usr/bin/atrouter 在跑时，把 router 移出看护列表\n   —— 避免 router 被反复拉起、退出前 iptables -t nat -F 造成周期性断流\n   （老固件没有 atrouter，行为不变）\n4. 承 V97：atcmd 权限、云控模式选项、中文 SSID 的 JSON 转义",
+  "file": "SZ50-Air-V98-ac886-d6041976.zip",
+  "sha256": "d60419762d3b2047011677eb748fbb5fa09b472d0577873a05fbbe7c67f56457",
+  "size": 14038524,
   "models": {
     "ac886": {
-      "ver": "V97",
-      "file": "SZ50-Air-V97-ac886-752f7123.zip",
-      "sha256": "752f7123941ff7c0fe32717ef5ef52524674cf0ac947afba30283d44f173592e",
-      "size": 14037258
+      "ver": "V98",
+      "file": "SZ50-Air-V98-ac886-d6041976.zip",
+      "sha256": "d60419762d3b2047011677eb748fbb5fa09b472d0577873a05fbbe7c67f56457",
+      "size": 14038524
     },
     "ax1200": {
-      "ver": "V97",
-      "file": "SZ50-Air-V97-ax1200-2c1710be.zip",
-      "sha256": "2c1710be5b85325b7e542ee88464d507e7be931a8ee4073a33d3c7716056d8e0",
-      "size": 14039193
+      "ver": "V98",
+      "file": "SZ50-Air-V98-ax1200-573f91f1.zip",
+      "sha256": "573f91f16d430c3af13a94bdc0e556999cd0deb8f8196c5f7ee3e9a216d12a29",
+      "size": 14040459
     }
   }
 }
