@@ -1,22 +1,22 @@
 {
-  "ver": "V95",
+  "ver": "V96",
   "date": "2026-12-06",
-  "notes": "V95（修复 V93/V94 的两个回归）\n1. 修复：/sbin/atcmd 被装成 644 —— AT 指令全部 Permission denied，\n   导致网页显示\"无SIM卡\"、卡槽/信号/短信失联。打包规则补上 /sbin、/usr/sbin\n2. 修复：「模式设置」缺\"关闭（不使用云控）\"选项，mode=off 时页面把该值\n   当成未知模式补成\"标准模式\"，看起来像两个标准模式\n3. 其余同 V94（概览页、一键升级+进度、双型号 OTA）",
-  "file": "SZ50-Air-V95-ac886-872ebd68.zip",
-  "sha256": "872ebd68580b9f3b8b4e722b1cd4d8772e0f4a57be0cbd6d8c67dde817e9f590",
-  "size": 14037124,
+  "notes": "V96（修 V93/V94 的回归）\n1. 修复「无SIM卡」：OTA 把 /sbin/atcmd 装成了 644，所有 AT 指令\n   Permission denied，SIM/信号/短信全线失联。打包规则补上 /sbin 与 /usr/sbin\n2. 修复「模式设置少一项、出现两个标准模式」：\n   cloud_mode.html 的 cloud.js?v= 长期停在 6.3（cloud.html 是 6.5），\n   浏览器一直用旧 JS，把 mode=off 当未知值补成\"标准模式\"\n3. cloud.js 未知值不再冒充标准模式，改为显示\"未知模式：xxx\"\n4. 说明：OTA 不会也不要恢复出厂。包里不含 cfg.db / commoncfg / cloud.conf，\n   只装程序与页面文件",
+  "file": "SZ50-Air-V96-ac886-39cedbb7.zip",
+  "sha256": "39cedbb7a15c19ff669acb2dec84314f502a565d024044eb86a64ad8799ce96f",
+  "size": 14037208,
   "models": {
     "ac886": {
-      "ver": "V95",
-      "file": "SZ50-Air-V95-ac886-872ebd68.zip",
-      "sha256": "872ebd68580b9f3b8b4e722b1cd4d8772e0f4a57be0cbd6d8c67dde817e9f590",
-      "size": 14037124
+      "ver": "V96",
+      "file": "SZ50-Air-V96-ac886-39cedbb7.zip",
+      "sha256": "39cedbb7a15c19ff669acb2dec84314f502a565d024044eb86a64ad8799ce96f",
+      "size": 14037208
     },
     "ax1200": {
-      "ver": "V95",
-      "file": "SZ50-Air-V95-ax1200-6046224a.zip",
-      "sha256": "6046224aa8880e83b7f2a3b3b3f38387073ce633addc8712a638cee8191fabe8",
-      "size": 14039057
+      "ver": "V96",
+      "file": "SZ50-Air-V96-ax1200-06704018.zip",
+      "sha256": "067040186b82f9c553a5e15ebb2a9e49e4cb4594229efe96442bc4d48e8c5eed",
+      "size": 14039138
     }
   }
 }
