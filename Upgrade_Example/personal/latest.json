@@ -1,22 +1,22 @@
 {
-  "ver": "V94",
+  "ver": "V95",
   "date": "2026-12-06",
-  "notes": "V94（升级页增强）\n1. 升级页新增「立刻下载并安装」按钮，检测到新版本可一键执行\n2. 进度条：下载显示百分比与 MB，解压显示「解压中」，安装显示 已装/总数 文件\n3. fota 下载 fork + 轮询文件大小报进度；start-ota.sh 每 20 个文件报一次，复验阶段单独上报\n4. 新增解压阶段（这台 CPU 解压要 20~30 秒，以前这段时间只显示上一步的 100%）\n5. /do/ota/apply：后台起 fota -d，网页轮询 /do/ota/status",
-  "file": "SZ50-Air-V94-ac886-a26af595.zip",
-  "sha256": "a26af595eabf63371f65b2b7f43c32b6c46c01b5f2b266a6c49eadeccac75210",
-  "size": 14037050,
+  "notes": "V95（修复 V93/V94 的两个回归）\n1. 修复：/sbin/atcmd 被装成 644 —— AT 指令全部 Permission denied，\n   导致网页显示\"无SIM卡\"、卡槽/信号/短信失联。打包规则补上 /sbin、/usr/sbin\n2. 修复：「模式设置」缺\"关闭（不使用云控）\"选项，mode=off 时页面把该值\n   当成未知模式补成\"标准模式\"，看起来像两个标准模式\n3. 其余同 V94（概览页、一键升级+进度、双型号 OTA）",
+  "file": "SZ50-Air-V95-ac886-872ebd68.zip",
+  "sha256": "872ebd68580b9f3b8b4e722b1cd4d8772e0f4a57be0cbd6d8c67dde817e9f590",
+  "size": 14037124,
   "models": {
     "ac886": {
-      "ver": "V94",
-      "file": "SZ50-Air-V94-ac886-a26af595.zip",
-      "sha256": "a26af595eabf63371f65b2b7f43c32b6c46c01b5f2b266a6c49eadeccac75210",
-      "size": 14037050
+      "ver": "V95",
+      "file": "SZ50-Air-V95-ac886-872ebd68.zip",
+      "sha256": "872ebd68580b9f3b8b4e722b1cd4d8772e0f4a57be0cbd6d8c67dde817e9f590",
+      "size": 14037124
     },
     "ax1200": {
-      "ver": "V94",
-      "file": "SZ50-Air-V94-ax1200-ff16f8dd.zip",
-      "sha256": "ff16f8dd4a2080610f799679da66a2b44c97db88fc3a211e01b4ac44c38002cf",
-      "size": 14038983
+      "ver": "V95",
+      "file": "SZ50-Air-V95-ax1200-6046224a.zip",
+      "sha256": "6046224aa8880e83b7f2a3b3b3f38387073ce633addc8712a638cee8191fabe8",
+      "size": 14039057
     }
   }
 }
