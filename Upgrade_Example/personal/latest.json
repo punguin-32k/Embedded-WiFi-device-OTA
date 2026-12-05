@@ -3,6 +3,6 @@
   "date": "2026-12-06",
   "notes": "V92\n1. 新增「主页 > 概览」：系统信息/内存/网络/无线/分区，OpenWrt 风格\n2. 概览支持一键清理内存（drop_caches），显示温度与进程数\n3. 固件版本统一为 SZ50-V510-<型号>-<版本>，与升级页/FOTA 同源\n4. AX1200 功能对齐：无 fyapp 双待 + 免重启切卡（17~21 秒）\n5. AX1200 WiFi 驱动自加载（fyapp 停用后由 guard 补 insmod）\n6. 切卡后旧卡抢回数据的问题修复（provider 静默闸 + 上下文纠正）\n7. OTA 默认指向本仓库，15 分钟自动检测、自动安装\n8. AX1200 的 fota 由旧壳换成静态版，补 ota.ini/ota.ver",
   "file": "SZ50-Air-V92.zip",
-  "sha256": "e462d2ceb627ced8896b7b2dc98ec3c7f29ee2944dbc71f323ba3dc14c4faf3a",
-  "size": 40030312
+  "sha256": "a76b629d1171ed31b62288f694c432a742fb9ad87f80e818e11943a16857da84",
+  "size": 40034336
 }
