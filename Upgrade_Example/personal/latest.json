@@ -1,22 +1,22 @@
 {
-  "ver": "V98",
-  "date": "2026-12-06",
-  "notes": "V98（断流加固，对齐客户在 Pro 上的修复）\n1. net_rescue.sh 升级为权威对账器：每 2 秒同时保证三条不变式\n   INPUT -i <桥> ACCEPT / FORWARD -i <桥> ACCEPT / nat -o <WAN> MASQUERADE\n   （老版本只在 INPUT 策略为 DROP 时才动，FORWARD 与 nat 完全不管）\n2. WAN 从默认路由动态取，桥名自动探测；日志按类别 30 秒节流\n3. v510_guard.sh：检测到 /usr/bin/atrouter 在跑时，把 router 移出看护列表\n   —— 避免 router 被反复拉起、退出前 iptables -t nat -F 造成周期性断流\n   （老固件没有 atrouter，行为不变）\n4. 承 V97：atcmd 权限、云控模式选项、中文 SSID 的 JSON 转义",
-  "file": "SZ50-Air-V98-ac886-d6041976.zip",
-  "sha256": "d60419762d3b2047011677eb748fbb5fa09b472d0577873a05fbbe7c67f56457",
-  "size": 14038524,
+  "ver": "V99",
+  "date": "2026-12-07",
+  "notes": "V99（激活码解析容错）\n1. 修复「激活码解析失败（解出 300 字节，应为 296）」：客户把整段控制台输出\n   （==== 只复制下面 7 行 ====、路径、长度）一起复制时，里面的数字/字母会被\n   当成 base64 数据，offset 错位后解出 300 字节乱码\n2. snid 现在先在文本里定位 license 的固定前缀 U1o1MExJQzE（SZ50LIC1 的 base64），\n   从那里开始解；并掐掉两端 - / _（它们也是 base64url 合法字符）\n3. 四种脏输入实测全部能还原成 296 字节：正常、末尾加 ----、整段控制台、前缀重复",
+  "file": "SZ50-Air-V99-ac886-c8ea1124.zip",
+  "sha256": "c8ea1124089564b250f955f5370a89165e730eab8a53e2658f06da166a8f0769",
+  "size": 14102901,
   "models": {
     "ac886": {
-      "ver": "V98",
-      "file": "SZ50-Air-V98-ac886-d6041976.zip",
-      "sha256": "d60419762d3b2047011677eb748fbb5fa09b472d0577873a05fbbe7c67f56457",
-      "size": 14038524
+      "ver": "V99",
+      "file": "SZ50-Air-V99-ac886-c8ea1124.zip",
+      "sha256": "c8ea1124089564b250f955f5370a89165e730eab8a53e2658f06da166a8f0769",
+      "size": 14102901
     },
     "ax1200": {
-      "ver": "V98",
-      "file": "SZ50-Air-V98-ax1200-573f91f1.zip",
-      "sha256": "573f91f16d430c3af13a94bdc0e556999cd0deb8f8196c5f7ee3e9a216d12a29",
-      "size": 14040459
+      "ver": "V99",
+      "file": "SZ50-Air-V99-ax1200-b5a56572.zip",
+      "sha256": "b5a56572efa7865c298d74410b7d75f21849ba129e4ddf7e1f8a34fd33d9354a",
+      "size": 14104839
     }
   }
 }
