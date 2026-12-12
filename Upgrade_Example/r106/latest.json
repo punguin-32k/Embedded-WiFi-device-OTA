@@ -1,0 +1,16 @@
+{
+  "ver": "R106-1.0.22-P027",
+  "date": "2026-12-12",
+  "notes": "首版 R106 OTA 通道验证包\n1. 新增 /m_webui/webui/version.json（页面可读的版本标记）\n2. 写入 /mnt/data/meig/etc/svc/ota_build.txt 作为安装凭证\n3. 装完只重启 webserver，不重启整机",
+  "file": "R106-1.0.22-P027-r106.zip",
+  "sha256": "149ea64e5a32f96b3ad9b9d9f6b98c738a75f10298acda0621761fead1b679af",
+  "size": 1689,
+  "models": {
+    "r106": {
+      "ver": "R106-1.0.22-P027",
+      "file": "R106-1.0.22-P027-r106.zip",
+      "sha256": "149ea64e5a32f96b3ad9b9d9f6b98c738a75f10298acda0621761fead1b679af",
+      "size": 1689
+    }
+  }
+}
