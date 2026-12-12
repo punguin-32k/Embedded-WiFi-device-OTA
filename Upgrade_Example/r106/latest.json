@@ -1,16 +1,16 @@
 {
-  "ver": "R106-1.0.22-P027",
+  "ver": "R106-1.0.22-P028",
   "date": "2026-12-12",
-  "notes": "R106 P027\n1. 升级页从「软件」移到「系统」下\n   （leftmenu.html + config.xml + common.js 三处同步）\n2. 新增 /m_webui/webui/version.json 版本标记\n3. 装完只重启 webserver",
-  "file": "R106-1.0.22-P027-r106.zip",
-  "sha256": "1a32d1708c1fd92101c45dc9feae297f5160fe6fa9a77b9c07baad9ae67e4af0",
-  "size": 16297,
+  "notes": "R106 P028\n1. 新增顶级菜单「硬件」：电源管理 / LED 管理从「软件」搬过去\n2. 软件组只留：上报管理、命令调试\n3. 新增 images/hardware.png（芯片图标）\n4. 五种语言补 str_leftmenu_hardware\n5. management 组索引 8→9（config.xml 多了一组）",
+  "file": "R106-1.0.22-P028-r106.zip",
+  "sha256": "1c516a3c5bf170631c7c9814c47f5c8e56864163fcde077ea7ee3023cedb6d3b",
+  "size": 137876,
   "models": {
     "r106": {
-      "ver": "R106-1.0.22-P027",
-      "file": "R106-1.0.22-P027-r106.zip",
-      "sha256": "1a32d1708c1fd92101c45dc9feae297f5160fe6fa9a77b9c07baad9ae67e4af0",
-      "size": 16297
+      "ver": "R106-1.0.22-P028",
+      "file": "R106-1.0.22-P028-r106.zip",
+      "sha256": "1c516a3c5bf170631c7c9814c47f5c8e56864163fcde077ea7ee3023cedb6d3b",
+      "size": 137876
     }
   }
 }
