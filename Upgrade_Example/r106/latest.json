@@ -1,16 +1,16 @@
 {
   "ver": "R106-1.0.22-P027",
   "date": "2026-12-12",
-  "notes": "R106 P027\n1. 升级页从「软件」移到「系统」下\n2. 新增 /m_webui/webui/version.json 版本标记\n3. 装完只重启 webserver",
+  "notes": "R106 P027\n1. 升级页从「软件」移到「系统」下\n   （leftmenu.html + config.xml + common.js 三处同步）\n2. 新增 /m_webui/webui/version.json 版本标记\n3. 装完只重启 webserver",
   "file": "R106-1.0.22-P027-r106.zip",
-  "sha256": "92044662d739a598db455dec416355cf5220e1a3228a6634ae70dbd404f953cf",
-  "size": 14982,
+  "sha256": "1a32d1708c1fd92101c45dc9feae297f5160fe6fa9a77b9c07baad9ae67e4af0",
+  "size": 16297,
   "models": {
     "r106": {
       "ver": "R106-1.0.22-P027",
       "file": "R106-1.0.22-P027-r106.zip",
-      "sha256": "92044662d739a598db455dec416355cf5220e1a3228a6634ae70dbd404f953cf",
-      "size": 14982
+      "sha256": "1a32d1708c1fd92101c45dc9feae297f5160fe6fa9a77b9c07baad9ae67e4af0",
+      "size": 16297
     }
   }
 }
