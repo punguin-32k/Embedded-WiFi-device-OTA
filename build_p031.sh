@@ -35,8 +35,16 @@ if [ -f /etc/init.d/fota ]; then
         ln -sf ../init.d/fota /etc/rc5.d/S96fota
         say "开机自启已启用（/etc/rc5.d/S96fota）"
     fi
-    # 装完就把轮询拉起来，不用等下次重启（延迟 3 秒，让本次安装先收尾）
-    ( sleep 3; /etc/init.d/fota restart ) >/dev/null 2>&1 &
+    # 只有守护进程没在跑时才拉起它。
+    # ★ 绝对不能无条件 restart：这次安装很可能就是它（daemon）在跑，
+    #   restart 会先 kill 掉它 —— 等于把自己爹宰了，安装最后以 fail 收场、
+    #   状态永远停在 installing，守护进程也不会再起来。
+    if /etc/init.d/fota running; then
+        say "fota 守护进程已在运行，不重启"
+    else
+        ( sleep 3; /etc/init.d/fota start ) >/dev/null 2>&1 &
+        say "fota 守护进程将在 3 秒后拉起"
+    fi
 fi
 
 # ★★ P031：重启 webserver，让新的 ctl 真正跑起来。

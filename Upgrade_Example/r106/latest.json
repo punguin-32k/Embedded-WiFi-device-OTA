@@ -1,16 +1,16 @@
 {
   "ver": "R106-1.0.22-P031",
   "date": "2026-12-13",
-  "notes": "R106 P031（2026-12-13）\n1. fota 守护进程开机自启（/etc/init.d/fota + rc5.d/S96fota），按 interval_min 定时检查更新\n2. 升级中刷新页面不再假死：/do/ota/status 改成纯读文件（原来每次请求都 fork 一次 fota -status），\n   页面一打开若后台正在下载/安装会自动接上轮询，状态实时更新\n3. 状态带下载进度（phase/done/total/pct），页面显示「正在下载 46%」并画出进度条\n4. 「检查更新」改异步：ctl 只投作业、页面轮询结果，不再把整个 WebUI 冻 20 秒\n5. 下载/安装/检查统一走守护进程的作业队列，避免两个 fota 同时跑（点安装撞上定时检测）\n6. 修 OTA 装了新 webserver 却不生效：manifest 的 restart 只是环境变量，安装脚本现在自己重启\n   （先用备用端口冒烟，起不来就保留旧进程）—— P029/P030 一直跑的都是老 ctl\n7. webserver 升到 v510ctl 1.43，OTA 状态新增 daemon 字段便于排查\n8. 修升级页进度条半成品代码（引用未定义的 show，一执行就抛异常，把后面的更新说明带崩）",
+  "notes": "R106 P031（2026-12-13）\n1. fota 守护进程开机自启（/etc/init.d/fota + rc5.d/S96fota），按 interval_min 定时检查更新\n2. 升级中刷新页面不再假死：/do/ota/status 改成纯读文件（原来每次请求都 fork 一次 fota -status），\n   页面一打开若后台正在下载/安装会自动接上轮询，状态与进度实时更新\n3. 状态带下载进度（phase/done/total/pct），页面显示「正在下载 46%」并画进度条\n4. 「检查更新」改异步：ctl 只投作业、页面轮询结果，不再把整个 WebUI 冻 20 秒\n5. 下载/安装/检查统一走守护进程的作业队列，避免两个 fota 同时跑（点安装撞上定时检测）\n6. 修 OTA 装了新 webserver 却不生效：manifest 的 restart 只是环境变量，安装脚本现在自己重启\n   （先用备用端口冒烟，起不来就保留旧进程）—— P029/P030 一直跑的都是老 ctl\n7. webserver 升到 v510ctl 1.43，OTA 状态新增 daemon 字段便于排查\n8. 修升级页进度条半成品代码（引用未定义的 show，一执行就抛异常，把后面的更新说明带崩）",
   "file": "R106-1.0.22-P031-r106.zip",
-  "sha256": "6e9cb7448eab3ba9012eb9af754c53c694a4a7b8ca6586306cf97f330f3d191d",
-  "size": 417382,
+  "sha256": "d24c0c4bb840951f618aaf95f708a9fcd8953c1795ea721d1a67cd8db8a7e695",
+  "size": 418628,
   "models": {
     "r106": {
       "ver": "R106-1.0.22-P031",
       "file": "R106-1.0.22-P031-r106.zip",
-      "sha256": "6e9cb7448eab3ba9012eb9af754c53c694a4a7b8ca6586306cf97f330f3d191d",
-      "size": 417382
+      "sha256": "d24c0c4bb840951f618aaf95f708a9fcd8953c1795ea721d1a67cd8db8a7e695",
+      "size": 418628
     }
   }
 }
