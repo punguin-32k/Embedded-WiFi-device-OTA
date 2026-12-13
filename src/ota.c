@@ -234,14 +234,48 @@ static void ver_write(ota_ctx_t *c, const char *ver)
     write_file_atomic(p, buf, (long)strlen(buf));
 }
 
+/* ★★ 2026-12-13：msg 里会带脏字节（实测状态文件出现 "msg=P\xbb\xbf..."，
+   被网页读成乱码）。来源是各条出错路径里那些没初始化的 err 缓冲 / 从
+   unzip.err、curl 的 stderr 里原样搬来的二进制。与其逐条堵，不如在**出口**
+   统一净化：剔掉控制字符、丢掉不成形的 UTF-8 序列，保证 ota.status 一定是
+   干净的纯文本。 */
+static void sanitize_text(char *s)
+{
+    unsigned char *p = (unsigned char *)s;
+    char *w = s;
+
+    while (*p) {
+        unsigned char c = *p;
+        if (c < 0x20 || c == 0x7f) { p++; continue; }          /* 控制字符 */
+        if (c < 0x80) { *w++ = (char)*p++; continue; }
+
+        {   /* 多字节：整段校验，不合法就丢掉这个首字节继续往后找 */
+            int len = ((c & 0xE0) == 0xC0) ? 2
+                    : ((c & 0xF0) == 0xE0) ? 3
+                    : ((c & 0xF8) == 0xF0) ? 4 : 0;
+            int k, ok = (len > 0);
+            for (k = 1; ok && k < len; k++)
+                if ((p[k] & 0xC0) != 0x80) ok = 0;
+            if (!ok) { p++; continue; }
+            for (k = 0; k < len; k++) *w++ = (char)*p++;
+        }
+    }
+    *w = 0;
+}
+
 void ota_write_status(ota_ctx_t *c, const char *state, const char *ver, const char *msg)
 {
-    char p[600], buf[512];
+    char p[600], buf[600], m[384], v[96];
+
+    snprintf(m, sizeof(m), "%s", msg ? msg : "");
+    sanitize_text(m);
+    snprintf(v, sizeof(v), "%s", ver ? ver : "");
+    sanitize_text(v);
 
     paths(c, "ota.status", p, sizeof(p));
     snprintf(buf, sizeof(buf),
              "state=%s\nver=%s\nts=%ld\nmsg=%s\n",
-             state, ver ? ver : "", (long)time(NULL), msg ? msg : "");
+             state, v, (long)time(NULL), m);
     write_file_atomic(p, buf, (long)strlen(buf));
 }
 
