@@ -1,7 +1,11 @@
-* text=auto
-*.sh text eol=lf
-*.c text eol=lf
-*.h text eol=lf
-*.py text eol=lf
-Makefile text eol=lf
-*.zip binary
+# ★ 语言统计：本工程是 C 项目，仓库里出现的网页文件都是「跟着固件走的资源」
+#   （热修包里的 html/js，从设备上取下来或推上去的副本），不是本项目的源码。
+#   标记 linguist-vendored 后 GitHub 不计入语言条，主语言回到 C。
+#   注意：只是统计忽略，文件本身照常可读、可 diff、可下载 —— 比压成 zip 或改后缀好维护。
+hotfix/**          linguist-vendored
+Upgrade_Example/** linguist-vendored
+
+# 升级包是二进制产物，不做文本 diff / 换行转换
+*.zip   binary
+*.gz    binary
+*.bin   binary
