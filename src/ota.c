@@ -273,7 +273,16 @@ static int check_one(ota_ctx_t *c, const char *base,
         char e[200];
         net_last_error(e, sizeof(e));
         ERR("取 latest.json 失败：%s", e[0] ? e : "无响应");
-        return 3;
+        /* ★ 2026-12-13：主站超时一次就切备用，而备用(jsDelivr @main)缓存很旧，
+           于是"刚发布的版本检测不到"。这里先重试一次主站（换时间戳），还不行才返回。 */
+        LOG("重试主服务器…");
+        snprintf(url, sizeof(url), "%s/latest.json?t=%ld", base, (long)time(NULL) + 1);
+        txt = net_get_text(url, c->token, c->up_server_name);
+        if (!txt) {
+            net_last_error(e, sizeof(e));
+            ERR("重试仍失败：%s", e[0] ? e : "无响应");
+            return 3;
+        }
     }
     if (write_file_atomic(idx, txt, (long)strlen(txt)) != 0) { free(txt); return 3; }
 

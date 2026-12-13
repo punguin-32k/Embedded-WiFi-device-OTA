@@ -35,7 +35,7 @@ static void build_cmd(char *cmd, size_t cap, const char *url, const char *token,
                  hdr, outfile, url);
     } else {
         snprintf(cmd, cap,
-                 "curl -fsS%s -m 30 %s -A embedded-ota/1.0 '%s' 2>" ERRFILE " >" OTA_TMPDIR "/ota_get.txt",
+                 "curl -fsS%s -m 50 %s -A embedded-ota/1.0 '%s' 2>" ERRFILE " >" OTA_TMPDIR "/ota_get.txt",
                  quiet ? "" : "S", hdr, url);
     }
 }
