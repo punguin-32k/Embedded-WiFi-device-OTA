@@ -255,3 +255,16 @@ Two practical notes:
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+---
+
+## 仓库内容说明（2026-12-13）
+
+本仓库只放 **fota 源码 + 打包工具 + 发布用的升级包**。
+
+- `src/` `tools/` `Makefile` —— C 源码与打包脚本（本工程的主体）
+- `Upgrade_Example/r106/` —— R106 的发布包与 `latest.json`，由 fota 直接消费
+- `packaging/r106/start-ota.sh` —— R106 生产用的安装脚本（不是示例）
+
+开发阶段那批 `hotfix/vN/` 临时热修载荷已经删除：现在改 ctl 走正式 OTA 包，
+不再往仓库里塞固件网页副本。包内页面（html/js）属于固件资产，不该出现在这里。
