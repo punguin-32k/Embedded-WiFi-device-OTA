@@ -261,7 +261,10 @@ static int check_one(ota_ctx_t *c, const char *base,
     jval *root;
     int via_sel = 0;             /* 本轮是否选中了 via（中间版本） */
 
-    snprintf(url, sizeof(url), "%s/latest.json", base);
+    /* ★ 2026-12-13：GitHub raw 走 CDN，latest.json 有 ~5 分钟缓存。
+       缓存期内刚发布的版本看不到（设备"检测不到更新"或"点了安装却没反应"）。
+       GitHub 会忽略未知查询参数、但 CDN 按完整 URL 缓存 —— 加个时间戳就等于绕过缓存。 */
+    snprintf(url, sizeof(url), "%s/latest.json?t=%ld", base, (long)time(NULL));
     snprintf(idx, sizeof(idx), "%s/latest.json", c->work_dir);
     LOG("检查 %s", url);
 
