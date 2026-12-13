@@ -59,6 +59,25 @@ def sha256_of(path: str) -> str:
     return h.hexdigest()
 
 
+def mode_for(path: str, rel: str) -> str:
+    """决定包内文件的权限位。
+
+    优先看源文件的实际执行位；在 Windows 上打包时没有执行位（st_mode 恒为
+    0o666），所以再按**目标路径惯例**兜一层 —— 嵌入式固件里 /usr/bin、/etc/init.d
+    下的东西必须可执行，漏掉会让设备上出现"文件在、跑不起来"的鬼问题。
+    """
+    if os.stat(path).st_mode & 0o111:
+        return "755"
+    if rel.endswith(".sh"):
+        return "755"
+    tail = "/" + rel.replace("\\", "/").lstrip("/")
+    for hint in ("/usr/bin/", "/usr/sbin/", "/etc/init.d/", "/bin/", "/sbin/",
+                 "/etc/rc.d/", "/usr/libexec/"):
+        if hint in tail:
+            return "755"
+    return "644"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ver", required=True, help="版本号，写进 manifest 与 latest.json")
@@ -88,7 +107,7 @@ def main() -> int:
             "path": rel,
             "sha256": sha256_of(path),
             "size": os.path.getsize(path),
-            "mode": "755" if (os.stat(path).st_mode & 0o111) else "644",
+            "mode": mode_for(path, rel),
         })
 
     manifest = {

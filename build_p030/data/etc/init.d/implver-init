@@ -1,0 +1,16 @@
+#!/bin/sh
+# implver-init: 把"实现版本"写进 mgdb 的 device_impl_version，
+#               设备信息页「实现版本」一栏直接读这个键。
+# 为什么每次开机都写：mgdb 的用户层（user_data）优先级高于 m_webui 里的
+# custom_data，而刷机包里的 user_data 是上一版留下的。开机刷一遍（幂等）
+# 才能保证显示的版本和当前固件一致。
+VER="企鹅君Punguin For R106_P030_20261213"
+
+[ -x /usr/bin/mgdb_tool ] || exit 0
+
+cur=$(mgdb_tool get device_impl_version 2>/dev/null | sed 's/^[^=]*=//; s/ success.*$//')
+[ "$cur" = "$VER" ] && exit 0
+
+mgdb_tool set device_impl_version="$VER" >/dev/null 2>&1
+mgdb_tool save >/dev/null 2>&1
+exit 0
