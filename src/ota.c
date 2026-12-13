@@ -810,16 +810,43 @@ static int download_with_progress(ota_ctx_t *c, const char *url, const char *out
 int ota_update(ota_ctx_t *c)
 {
     char ver[64], file[256], base[512], url[1200], zip[900], err[256];
+    char cand[2][512];
+    int nc = 0, i, t, ok = 0;
     int rc = ota_check(c, ver, sizeof(ver), file, sizeof(file), base, sizeof(base));
 
     if (rc != 0) return rc;              /* 1=已最新 2/3/4=错误 */
-    snprintf(url, sizeof(url), "%s/%s", base, file);
     snprintf(zip, sizeof(zip), "%s/%s", c->work_dir, file);
 
+    /* ★★ 2026-12-13：下载要能自己换源重试。
+       检查只取一个几 KB 的 latest.json（已经带"主站失败先重试一次再切备用"），
+       而下载的是整包，更容易被掐 —— 实测连接不断、数据也不动，
+       用户看到的就是"正在下载 3%"卡十几分钟然后失败。
+       顺序：检查命中的源两次 → 另一个源两次。net_download 里加了
+       "连续 40 秒低于 2KB/s 就放弃"，所以单次失败不会拖太久。 */
+    snprintf(cand[nc++], sizeof(cand[0]), "%s", base);
+    for (i = 0; i < 2 && nc < 2; i++) {
+        char alt[512];
+        if (ota_base_url(c, i, alt, sizeof(alt)) != 0) continue;
+        if (!strcmp(alt, base)) continue;
+        snprintf(cand[nc++], sizeof(cand[0]), "%s", alt);
+    }
+
     ota_write_status(c, "downloading", ver, "start");
-    LOG("下载 %s", url);
-    if (download_with_progress(c, url, zip, g_remote_size, err, sizeof(err)) != 0) {
-        ERR("下载失败：%s", err);
+    for (i = 0; i < nc && !ok; i++) {
+        for (t = 0; t < 2 && !ok; t++) {
+            snprintf(url, sizeof(url), "%s/%s", cand[i], file);
+            LOG("下载 %s（第 %d 次）", url, t + 1);
+            if (download_with_progress(c, url, zip, g_remote_size, err, sizeof(err)) == 0) {
+                ok = 1;
+            } else {
+                ERR("下载失败：%s", err);
+                unlink(zip);
+            }
+        }
+        if (!ok && i + 1 < nc) LOG("换另一个源再试…");
+    }
+
+    if (!ok) {
         ota_write_status(c, "fail", ver, err);
         return 5;
     }

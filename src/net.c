@@ -30,8 +30,14 @@ static void build_cmd(char *cmd, size_t cap, const char *url, const char *token,
     }
 
     if (outfile) {
+        /* ★★ 2026-12-13：下载最容易卡死 —— 蜂窝网下 TCP 被掐住时，连接不断、
+           数据也不动，curl 会一直挂到 -m 600（10 分钟）才报错，用户看到的就是
+           "正在下载 3%" 卡半天。加 --speed-limit/--speed-time：连续 40 秒低于
+           2KB/s 就主动放弃，交给上层换源重试（ota_update 里有）。
+           总时长仍留 -m 600，给真正慢但活着的链路。 */
         snprintf(cmd, cap,
-                 "curl -fsSL -m 600 %s -A embedded-ota/1.0 -o '%s' '%s' 2>" ERRFILE,
+                 "curl -fsSL -m 600 --speed-limit 2048 --speed-time 40 "
+                 "%s -A embedded-ota/1.0 -o '%s' '%s' 2>" ERRFILE,
                  hdr, outfile, url);
     } else {
         snprintf(cmd, cap,

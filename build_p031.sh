@@ -41,6 +41,11 @@ if [ -f /etc/init.d/fota ]; then
     #   状态永远停在 installing，守护进程也不会再起来。
     if /etc/init.d/fota running; then
         say "fota 守护进程已在运行，不重启"
+        # ★ P032：包里带了新的 fota.real，但守护进程内存里跑的还是旧代码。
+        #   延迟 8 秒再重启：等 fota 先把"安装完成"写进状态，别把收尾打断。
+        #   （重启由 init 脚本做，它会处理"锁被本进程继承"的情况。）
+        ( sleep 8; /etc/init.d/fota restart ) >/dev/null 2>&1 &
+        say "8 秒后重启守护进程以启用新的 fota"
     else
         ( sleep 3; /etc/init.d/fota start ) >/dev/null 2>&1 &
         say "fota 守护进程将在 3 秒后拉起"

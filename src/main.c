@@ -126,7 +126,11 @@ static int run_daemon(ota_ctx_t *c)
     /* 单实例：被多个 supervisor 同时拉起时只保留一个 */
     snprintf(lockp, sizeof(lockp), "%s/.fota.lock", c->work_dir);
     mkdir_p(c->work_dir);
-    lfd = open(lockp, O_WRONLY | O_CREAT, 0644);
+    /* ★★ O_CLOEXEC 不能省：不设的话，守护进程 fork 出来的 curl / start-ota.sh
+       会把这个 fd 一起继承。daemon 一旦被 kill，孩子还抱着锁，
+       下次启动直接"已有实例在运行，退出" —— 而 work_dir 在 tmpfs，
+       只能重启整机才恢复（R106 实测踩到）。 */
+    lfd = open(lockp, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
     if (lfd >= 0 && flock(lfd, LOCK_EX | LOCK_NB) != 0) {
         LOG("已有实例在运行，退出");
         return 0;
