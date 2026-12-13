@@ -1,4 +1,2 @@
-*.o
-fota
-fota.*
-src/*.o
+build_*/
+*.zip.tmp
