@@ -1,16 +1,16 @@
 {
-  "ver": "R106-1.0.22-P033",
-  "date": "2026-12-13",
-  "notes": "R106 P033（2026-12-13）\n1. 修 OTA 状态里的乱码：ota.status 的 msg 字段以前会把各条出错路径里没初始化的\n   err 缓冲、unzip/curl 的原始 stderr 原样写进去，页面读出来是「安装失败：P□」这种。\n   现在在写状态的出口统一净化（剔控制字符 + 丢掉不成形的 UTF-8），保证纯文本\n2. 仓库整理（不影响设备）：OTA 仓库删掉 dev 阶段的 hotfix/v7-v9，App-Store 删掉\n   重复的 webui/ 副本，并加 .gitattributes —— 语言统计只算 C\n3. webserver 升到 v510ctl 1.45（只改默认 ota.ver）",
-  "file": "R106-1.0.22-P033-r106.zip",
-  "sha256": "6b0ad816421a6aa1dee078061f960488ae599b998497d783e215740cb0ed64d1",
-  "size": 670852,
+  "ver": "R106-1.0.22-P034",
+  "date": "2026-12-15",
+  "notes": "R106 P034（2026-12-15）\n1. 修「从软件包切到别的页面，底部糊出半张表单」：软件包管理的两个弹窗为了不被裁剪\n   是挂在 body 上的，切页时页面里那截 <style> 跟着正文一起被换掉，弹窗就变成\n   没有样式的裸表单留在页面上（刷新才好）。现在切页前统一收掉，并让进度轮询自己停。\n2. 新增 root 只读自愈（/etc/init.d/rootrw + rc5.d/S03rootrw）：\n   意外断电后 UBIFS 会把恢复推迟并以只读挂 /，此前没有任何地方重挂，\n   表现是 OTA 安装报 Read-only file system。开机发现 ro 会自动 remount rw。\n3. webserver 升到 v510ctl 1.46（只改默认 ota.ver）",
+  "file": "R106-1.0.22-P034-r106.zip",
+  "sha256": "f98915252286b8569a5dded827d2c8e7cc8477ddd791fc858cb69ab3d9649022",
+  "size": 434211,
   "models": {
     "r106": {
-      "ver": "R106-1.0.22-P033",
-      "file": "R106-1.0.22-P033-r106.zip",
-      "sha256": "6b0ad816421a6aa1dee078061f960488ae599b998497d783e215740cb0ed64d1",
-      "size": 670852
+      "ver": "R106-1.0.22-P034",
+      "file": "R106-1.0.22-P034-r106.zip",
+      "sha256": "f98915252286b8569a5dded827d2c8e7cc8477ddd791fc858cb69ab3d9649022",
+      "size": 434211
     }
   }
 }

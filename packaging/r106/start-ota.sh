@@ -28,6 +28,12 @@ while IFS='|' read -r rel sha mode; do
 done < "$LIST"
 [ "$fail" = 0 ] || { say "失败中止"; exit 1; }
 
+# ★ P034：root 只读自愈脚本的 rc 入口（同样是软链，zip 里带不了）
+if [ -f /etc/init.d/rootrw ]; then
+    chmod 755 /etc/init.d/rootrw
+    [ -d /etc/rc5.d ] && ln -sf ../init.d/rootrw /etc/rc5.d/S03rootrw
+fi
+
 # ★ P031：fota 开机自启。zip 里没法带软链，rc5.d 的入口在这里补。
 if [ -f /etc/init.d/fota ]; then
     chmod 755 /etc/init.d/fota
