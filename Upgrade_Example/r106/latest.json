@@ -1,16 +1,16 @@
 {
-  "ver": "R106-1.0.22-P039",
+  "ver": "R106-1.0.22-P040",
   "date": "2026-12-15",
-  "notes": "R106 P039（2026-12-15）\n1. 插件前后端分离：固件新增通用插件网关 /do/ext/<pkg>/<path>（按 manifest.backend 调用包内 CGI，body 流式落盘、30s 超时），固件不再内置插件业务\n2. 网页背景（wallpaper 1.1.0）后端搬进包内 CGI：/webbg、/webtheme、/style.css 全部由 /usr/libexec/r106/wallpaper 提供；全局样式改为 manifest.ui.styles 由 common.js 动态注入（settings.html 不再硬编码 webbg.css）\n3. 网络加速（netacc 1.1.0）新增包内 CGI 适配器 /usr/libexec/r106/netacc，/accel、/accelinfo、/accelsub、/acclat 走 /do/ext/netacc/*\n4. r106-pkg ui 输出新增 styles；mkpkg 权限推断支持 /libexec/；旧 /do/webbg*、/do/accel* 保留兼容老包\n5. webserver 升到 v510ctl 1.51（新增网关；默认 ota.ver=P039）\n6. 商店包 netacc/wallpaper 升到 1.1.0（需更新索引后升级）",
-  "file": "R106-1.0.22-P039-r106.zip",
-  "sha256": "aab83957c76c7666013fac58c490e48bd230ee173d3997e13298cab0ccc7b9dd",
-  "size": 747662,
+  "notes": "R106 P040（2026-12-15）\n1. 空间检测改报真实分区：/do/sysinfo 报 /、/m_webui、/mnt/data 三个分区（disk 取剩余最少，另带 parts）；软件包页显示瓶颈分区 + 其余分区明细；插件后端迁到 /mnt/data/pkgstore/ext（userdata），不再占只剩 1.8MB 的 system 分区\n2. 网页背景作用于登录页：login.html 内联脚本拉 /do/pkg/ui 注入 manifest.ui.styles 的 link[data-pkg]（与 common.js 同逻辑，不硬编码插件）\n3. 窄屏手机弹窗可读：<=720px 时弹窗宽度 100vw-16px、字号正常、超高内部滚动；fitDlg 窄屏不再等比缩小；.pk-dlg 加 box-sizing:border-box\n4. 网络加速参数注入防护：ctl 与 netacc CGI 双端校验数字参数、单引号安全转义订阅名/URL、spawn_bg 外层 sh -c 单引号转义修复；订阅名可含 ' \" $() 而不被执行\n5. 幽灵已安装检测：r106-pkg status 校验已安装文件是否还在，缺失则输出 ghost:1 并按未安装处理；ui 跳过失效包；页面提示点「安装」恢复\n6. 带上 P039 后未发版修复：飞行模式跨重启保留（airplane.state + v510_guard 尊重状态）+ WebUI 可开可关 + 网络设置合并「应用」按钮；fota 开机兜底生成 ota.ini/ota.ver + curl --connect-timeout 10；/do/pkg/config 默认值、/do/pkg stderr 污染、id 白名单；r106-pkg 铺文件失败回滚\n7. webserver 升到 v510ctl 1.52（默认 ota.ver=P040）；商店包 netacc/wallpaper 升到 1.2.0（需更新索引后升级）",
+  "file": "R106-1.0.22-P040-r106.zip",
+  "sha256": "5fd49d9aa3c34a6934a2c54c62b9360dfcbb4fca6bc59f2ae5b96e0b12d5b5bc",
+  "size": 1022197,
   "models": {
     "r106": {
-      "ver": "R106-1.0.22-P039",
-      "file": "R106-1.0.22-P039-r106.zip",
-      "sha256": "aab83957c76c7666013fac58c490e48bd230ee173d3997e13298cab0ccc7b9dd",
-      "size": 747662
+      "ver": "R106-1.0.22-P040",
+      "file": "R106-1.0.22-P040-r106.zip",
+      "sha256": "5fd49d9aa3c34a6934a2c54c62b9360dfcbb4fca6bc59f2ae5b96e0b12d5b5bc",
+      "size": 1022197
     }
   }
 }
