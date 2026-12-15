@@ -98,6 +98,16 @@ case "${OTA_RESTART:-}" in
     ;;
 esac
 
+# ★ P041：重启 ledctl，让新的黄灯逻辑/相位修复立即生效（不要求整机重启）
+case "${OTA_RESTART:-}" in
+*ledctl*)
+    if [ -x /etc/init.d/ledctl ]; then
+        /etc/init.d/ledctl restart >/dev/null 2>&1 || true
+        say "ledctl 已重启"
+    fi
+    ;;
+esac
+
 # ★ 包里有 implver-init 就立刻跑一遍，让 mgdb 的"实现版本"马上跟上。
 if [ -x /etc/init.d/implver-init ]; then
     say "刷新实现版本"
