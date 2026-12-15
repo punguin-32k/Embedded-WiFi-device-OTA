@@ -46,12 +46,15 @@ if [ -f /etc/init.d/fota ]; then
     #   restart 会先 kill 掉它 —— 等于把自己爹宰了，安装最后以 fail 收场、
     #   状态永远停在 installing，守护进程也不会再起来。
     if /etc/init.d/fota running; then
-        say "fota 守护进程已在运行，不重启"
-        # ★ P032：包里带了新的 fota.real，但守护进程内存里跑的还是旧代码。
-        #   延迟 8 秒再重启：等 fota 先把"安装完成"写进状态，别把收尾打断。
-        #   （重启由 init 脚本做，它会处理"锁被本进程继承"的情况。）
-        ( sleep 8; /etc/init.d/fota restart ) >/dev/null 2>&1 &
-        say "8 秒后重启守护进程以启用新的 fota"
+        # ★ P041：只有包内真的更新了 fota.real 才需要延迟重启守护进程。
+        #   原 8 秒定时太短：install 超过 8 秒（P041 多了 ledctl 重启）时会把
+        #   正在等 start-ota 返回、负责写 ok / ota.ver 的守护进程杀掉，状态卡在 installing。
+        if [ -f "$STAGE/data/usr/bin/fota.real" ]; then
+            say "fota 守护进程已在运行，包内更新了 fota.real，25 秒后延迟重启"
+            ( sleep 25; /etc/init.d/fota restart ) >/dev/null 2>&1 &
+        else
+            say "fota 守护进程已在运行，包内未更新 fota.real，不重启"
+        fi
     else
         ( sleep 3; /etc/init.d/fota start ) >/dev/null 2>&1 &
         say "fota 守护进程将在 3 秒后拉起"
