@@ -1,16 +1,16 @@
 {
-  "ver": "R106-1.0.22-P038",
+  "ver": "R106-1.0.22-P039",
   "date": "2026-12-15",
-  "notes": "R106 P038（2026-12-15）\n1. 软件包管理细节完善：完成态圆圈改打勾（失败红圈叉）；安装/卸载完成关闭弹窗自动刷新页面，新入口/菜单立即出现；卸载也走进度弹窗\n2. 修复刷新动态侧边栏页面（#netacc/#wallpaper）会跳回主页的问题：先注入商店菜单并记入放行名单再路由\n3. 界面样式：剩余空间进度条（快满变色）、安装/卸载弹窗命令输出区黑底终端风格、弹窗默认 680px 宽/更高日志区、按窗口大小等比缩放（≥1024 宽保持原大小）\n4. r106-pkg：install.sh/uninstall.sh 增加 PKG_REPO_BACKUP；install.sh 失败会回滚 payload、不记入 installed、job 标 fail；netacc 1.0.1 安装脚本支持双源下载 vendor 并带超时\n5. webserver 升到 v510ctl 1.50（默认 ota.ver）",
-  "file": "R106-1.0.22-P038-r106.zip",
-  "sha256": "3293c0eff15eb09973675473fe45a8137633aaf051a0136b40a56df6665a0238",
-  "size": 743358,
+  "notes": "R106 P039（2026-12-15）\n1. 插件前后端分离：固件新增通用插件网关 /do/ext/<pkg>/<path>（按 manifest.backend 调用包内 CGI，body 流式落盘、30s 超时），固件不再内置插件业务\n2. 网页背景（wallpaper 1.1.0）后端搬进包内 CGI：/webbg、/webtheme、/style.css 全部由 /usr/libexec/r106/wallpaper 提供；全局样式改为 manifest.ui.styles 由 common.js 动态注入（settings.html 不再硬编码 webbg.css）\n3. 网络加速（netacc 1.1.0）新增包内 CGI 适配器 /usr/libexec/r106/netacc，/accel、/accelinfo、/accelsub、/acclat 走 /do/ext/netacc/*\n4. r106-pkg ui 输出新增 styles；mkpkg 权限推断支持 /libexec/；旧 /do/webbg*、/do/accel* 保留兼容老包\n5. webserver 升到 v510ctl 1.51（新增网关；默认 ota.ver=P039）\n6. 商店包 netacc/wallpaper 升到 1.1.0（需更新索引后升级）",
+  "file": "R106-1.0.22-P039-r106.zip",
+  "sha256": "aab83957c76c7666013fac58c490e48bd230ee173d3997e13298cab0ccc7b9dd",
+  "size": 747662,
   "models": {
     "r106": {
-      "ver": "R106-1.0.22-P038",
-      "file": "R106-1.0.22-P038-r106.zip",
-      "sha256": "3293c0eff15eb09973675473fe45a8137633aaf051a0136b40a56df6665a0238",
-      "size": 743358
+      "ver": "R106-1.0.22-P039",
+      "file": "R106-1.0.22-P039-r106.zip",
+      "sha256": "aab83957c76c7666013fac58c490e48bd230ee173d3997e13298cab0ccc7b9dd",
+      "size": 747662
     }
   }
 }
